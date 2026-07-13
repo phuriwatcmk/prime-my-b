@@ -16,6 +16,7 @@
 | Economics & Profitability | [[Coffee-Economics]] | ✅ |
 | IoT-Driven Water Management | [[IoT-Water-Management]] | ✅ Complete |
 | IoT-Controlled Fermentation & Processing | [[IoT-Fermentation-Control]] | ✅ Complete |
+| Processing Weight Loss Economics & IoT Risk Detection | [[Coffee-Processing-Weight-Loss-IoT-Risk]] | ✅ Complete |
 
 ---
 
