@@ -1,13 +1,31 @@
 // ─── Dashboard App — Model (State) ────────────────────────────
-// Aligned with the Fermentation Copilot design:
-// Dashboard → Batch List → Batch Detail → Alerts
+// Loss Reduction Monitor — primary focus on weight loss & defect alerts.
 
 import type { SensorRecord, SensorReading, AlertRecord } from '@prime-my-brain/store';
 
-// ─── Batch Types ──────────────────────────────────────────────
+// ─── Core Enums ───────────────────────────────────────────────
 export type BatchStatus = 'active' | 'completed' | 'paused' | 'failed';
 export type ProcessType = 'washed' | 'natural' | 'honey' | 'anaerobic';
 export type AlertSeverity = 'critical' | 'high' | 'medium' | 'low';
+
+// ─── Loss Reduction Types ─────────────────────────────────────
+export type ProcessingStage =
+  | 'cherry_reception' | 'depulping' | 'fermentation'
+  | 'washing' | 'drying' | 'stabilization' | 'hulling' | 'storage';
+
+export type MonitoringPhase = 1 | 2 | 3;
+export type AlertTier = 'green' | 'yellow' | 'red';
+
+export type LossCategory =
+  | 'mold' | 'over_ferment' | 'under_dry' | 'case_hardening'
+  | 're_wetting' | 'insect' | 'OTA_risk' | 'cherry_souring'
+  | 'physical_damage' | 'other';
+
+export interface ResponseProtocol {
+  alertTier: AlertTier;
+  action: string;
+  urgency: 'monitor' | 'act_soon' | 'act_now';
+}
 
 export interface BatchRecord {
   id: string;
@@ -15,6 +33,7 @@ export interface BatchRecord {
   coffeeVariety?: string;
   processType: ProcessType;
   status: BatchStatus;
+  processingStage: ProcessingStage;
   currentStage?: string;
   latestPh?: number;
   latestTemp?: number;
@@ -29,6 +48,16 @@ export interface BatchRecord {
   endedAt?: string;
   created: string;
   updated: string;
+  // ── Loss Reduction Fields ──
+  initialWeightKg?: number;
+  pricePerKg?: number;
+  monitoringPhases?: MonitoringPhase;
+  expectedYieldKg?: number;
+  goodLossKg?: number;
+  badLossKg?: number;
+  lossValueEstimate?: number;
+  humidityPercent?: number;
+  rainDetected?: boolean;
 }
 
 export type FermentationPhase = 'phase1' | 'phase2' | 'phase3' | 'phase4' | 'complete';
@@ -155,6 +184,60 @@ export interface DashboardSummary {
   processByType: { processType: ProcessType; count: number }[];
 }
 
+// ─── Loss Types ────────────────────────────────────────────────
+
+export interface LossEvent {
+  id: string;
+  batch: string;
+  processingStage: ProcessingStage;
+  lossCategory: LossCategory;
+  weightLostKg: number;
+  valueLost: number;
+  detectedBy: string;
+  prevented: boolean;
+  alertId?: string;
+  notes?: string;
+  created: string;
+}
+
+export interface StageLossBreakdown {
+  stage: ProcessingStage;
+  stageLabel: string;
+  initialWeightKg: number;
+  expectedWeightKg: number;
+  actualWeightKg: number;
+  goodLossKg: number;
+  badLossKg: number;
+  badLossPercent: number;
+  valueAtRisk: number;
+}
+
+export interface CategoryLossBreakdown {
+  category: LossCategory;
+  categoryLabel: string;
+  weightKg: number;
+  value: number;
+  count: number;
+  preventedCount: number;
+}
+
+export interface LossSummary {
+  activeZones: number;
+  totalCherryKg: number;
+  goodLossKg: number;
+  badLossKg: number;
+  lossValueEstimate: number;
+  lossPreventedKg: number;
+  lossPreventedValue: number;
+  sensorInvestment: number;
+  roi: number;
+  alertsByTier: { green: number; yellow: number; red: number };
+  lossByStage: StageLossBreakdown[];
+  lossByCategory: CategoryLossBreakdown[];
+  recentAlerts: AlertRecord[];
+  processByType: { processType: ProcessType; count: number }[];
+}
+
 // ─── App State ────────────────────────────────────────────────
 export interface AppState {
   // Batch data
@@ -162,11 +245,11 @@ export interface AppState {
   selectedBatchId: string | null;
   batchAnalysis: BatchAnalysis | null;
   analysisHistory: AnalysisHistoryEntry[];
-  // Feature 5 — Recipes
+  // Feature 5 — Recipes (secondary)
   recipes: Recipe[];
-  // Mock RAG — retrieved reference for the batch being created/analyzed
+  // Mock RAG — retrieved reference
   retrievedReference: RetrievedReference | null;
-  // Pitch Demo — in-app auto-play state
+  // Pitch Demo
   demo: DemoState;
 
   // Sensor data
@@ -177,10 +260,18 @@ export interface AppState {
   // Dashboard summary
   summary: DashboardSummary | null;
 
+  // ── Loss Reduction ──
+  lossSummary: LossSummary | null;
+  lossEvents: LossEvent[];
+  selectedStage: ProcessingStage | null;
+  stageBreakdowns: StageLossBreakdown[];
+  categoryBreakdowns: CategoryLossBreakdown[];
+
   // Filters
   batchStatusFilter: BatchStatus | 'all';
   batchProcessFilter: ProcessType | 'all';
   alertSeverityFilter: AlertSeverity | 'all';
+  alertTierFilter: AlertTier | 'all';
   showAcknowledgedAlerts: boolean;
 
   // Loading & errors
@@ -204,9 +295,15 @@ export const initialAppState: AppState = {
   readings: [],
   alerts: [],
   summary: null,
+  lossSummary: null,
+  lossEvents: [],
+  selectedStage: null,
+  stageBreakdowns: [],
+  categoryBreakdowns: [],
   batchStatusFilter: 'all',
   batchProcessFilter: 'all',
   alertSeverityFilter: 'all',
+  alertTierFilter: 'all',
   showAcknowledgedAlerts: false,
   loading: false,
   error: null,

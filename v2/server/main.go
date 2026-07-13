@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"strings"
@@ -21,37 +22,24 @@ import (
 // ═══════════════════════════════════════════════════════════════
 // LINE Login OAuth2 Flow — PocketBase Custom Auth
 // ═══════════════════════════════════════════════════════════════
-//
-// Flow:
-// 1. LIFF app initializes LINE Login → gets ID token
-// 2. LIFF sends POST /api/custom/auth/line { idToken }
-// 3. Server verifies ID token with LINE's verification API
-// 4. Server finds or creates PocketBase user with lineUserId
-// 5. Server authenticates and returns PocketBase auth token
-//
-// Only requires LINE_CLIENT_ID for verification.
-// We verify the ID token against LINE's public endpoint to ensure
-// the token was issued for our channel and hasn't expired.
 
 // LineIDTokenVerification represents the response from LINE's verify endpoint
 type LineIDTokenVerification struct {
-	Iss     string `json:"iss"`     // https://access.line.me
-	Sub     string `json:"sub"`     // LINE user ID
-	Aud     string `json:"aud"`     // Channel ID
-	Exp     int64  `json:"exp"`     // Expiration timestamp
-	Iat     int64  `json:"iat"`     // Issued at timestamp
-	Name    string `json:"name"`    // Display name
-	Picture string `json:"picture"` // Profile image URL
-	Email   string `json:"email"`   // Email (if email permission granted)
+	Iss     string `json:"iss"`
+	Sub     string `json:"sub"`
+	Aud     string `json:"aud"`
+	Exp     int64  `json:"exp"`
+	Iat     int64  `json:"iat"`
+	Name    string `json:"name"`
+	Picture string `json:"picture"`
+	Email   string `json:"email"`
 }
 
-// LineAuthRequest is the request body for LINE login
 type LineAuthRequest struct {
 	IDToken     string `json:"idToken"`
 	AccessToken string `json:"accessToken"`
 }
 
-// LineProfile represents the response from LINE's /v2/profile endpoint
 type LineProfile struct {
 	UserID      string `json:"userId"`
 	DisplayName string `json:"displayName"`
@@ -59,7 +47,6 @@ type LineProfile struct {
 	StatusMsg   string `json:"statusMessage"`
 }
 
-// LineAuthResponse is the response after successful LINE auth
 type LineAuthResponse struct {
 	Token  string `json:"token"`
 	Record struct {
@@ -69,6 +56,48 @@ type LineAuthResponse struct {
 		LineUID string `json:"lineUserId"`
 		Role    string `json:"role"`
 	} `json:"record"`
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Loss Reduction — API types
+// ═══════════════════════════════════════════════════════════════
+
+type LossSummary struct {
+	ActiveZones       int                    `json:"activeZones"`
+	TotalCherryKg     float64                `json:"totalCherryKg"`
+	GoodLossKg        float64                `json:"goodLossKg"`
+	BadLossKg         float64                `json:"badLossKg"`
+	LossValueEstimate float64                `json:"lossValueEstimate"`
+	LossPreventedKg   float64                `json:"lossPreventedKg"`
+	LossPreventedValue float64               `json:"lossPreventedValue"`
+	SensorInvestment  float64                `json:"sensorInvestment"`
+	ROI               float64                `json:"roi"`
+	AlertsByTier      map[string]int         `json:"alertsByTier"`
+	LossByStage       []StageLossBreakdown   `json:"lossByStage"`
+	LossByCategory    []CategoryLossBreakdown `json:"lossByCategory"`
+	RecentAlerts      []map[string]interface{} `json:"recentAlerts"`
+	ProcessByType     []map[string]interface{} `json:"processByType"`
+}
+
+type StageLossBreakdown struct {
+	Stage           string  `json:"stage"`
+	StageLabel      string  `json:"stageLabel"`
+	InitialWeightKg float64 `json:"initialWeightKg"`
+	ExpectedWeightKg float64 `json:"expectedWeightKg"`
+	ActualWeightKg  float64 `json:"actualWeightKg"`
+	GoodLossKg      float64 `json:"goodLossKg"`
+	BadLossKg       float64 `json:"badLossKg"`
+	BadLossPercent  float64 `json:"badLossPercent"`
+	ValueAtRisk     float64 `json:"valueAtRisk"`
+}
+
+type CategoryLossBreakdown struct {
+	Category       string `json:"category"`
+	CategoryLabel  string `json:"categoryLabel"`
+	WeightKg       float64 `json:"weightKg"`
+	Value          float64 `json:"value"`
+	Count          int     `json:"count"`
+	PreventedCount int     `json:"preventedCount"`
 }
 
 func main() {
@@ -98,8 +127,14 @@ func main() {
 		// Returns: PocketBase auth token + user record
 		se.Router.POST("/api/custom/auth/line", handleLineAuth(app))
 
-		// ── Dashboard Summary ──
+		// ── Dashboard Summary (backward compat) ──
 		se.Router.GET("/api/custom/dashboard/summary", handleDashboardSummary(app))
+
+		// ── Loss Reduction API ──
+		se.Router.GET("/api/custom/loss/summary", handleLossSummaryEndpoint(app))
+		se.Router.GET("/api/custom/loss/stages", handleLossStages(app))
+		se.Router.GET("/api/custom/loss/events", handleLossEvents(app))
+		se.Router.POST("/api/custom/loss/events", handleCreateLossEvent(app))
 
 		return se.Next()
 	})
@@ -109,6 +144,7 @@ func main() {
 	// ═══════════════════════════════════════════════════════════
 
 	// When a batch_reading is created, update the parent batch's latest* fields
+	// and evaluate 3-tier loss alerts.
 	app.OnRecordAfterCreateSuccess("batch_readings").BindFunc(func(e *core.RecordEvent) error {
 		record := e.Record
 		batchId := record.GetString("batch")
@@ -137,6 +173,12 @@ func main() {
 		if co2 := record.GetFloat("co2"); co2 != 0 {
 			batch.Set("latestCo2", co2)
 		}
+		if humidity := record.GetFloat("humidity"); humidity != 0 {
+			batch.Set("humidityPercent", humidity)
+		}
+		if rain := record.GetBool("rainDetected"); rain {
+			batch.Set("rainDetected", true)
+		}
 
 		if err := app.Save(batch); err != nil {
 			log.Printf("Warning: failed to update batch latest readings: %v", err)
@@ -149,12 +191,51 @@ func main() {
 		return e.Next()
 	})
 
-	// Re-evaluate alerts when analysis runs (uses batch latest* metrics)
+	// Re-evaluate alerts when analysis runs
 	app.OnRecordAfterCreateSuccess("batch_analysis").BindFunc(func(e *core.RecordEvent) error {
 		batchId := e.Record.GetString("batch")
 		if err := evaluateBatchAlerts(app, batchId); err != nil {
 			log.Printf("Warning: failed to evaluate batch alerts after analysis: %v", err)
 		}
+		return e.Next()
+	})
+
+	// Auto-create loss_event when a Red-tier alert is created
+	app.OnRecordAfterCreateSuccess("alerts").BindFunc(func(e *core.RecordEvent) error {
+		record := e.Record
+		tier := record.GetString("alertTier")
+		if tier != "red" {
+			return e.Next()
+		}
+
+		batchId := record.GetString("batch")
+		if batchId == "" {
+			return e.Next()
+		}
+
+		lossEventsColl, err := app.FindCollectionByNameOrId("loss_events")
+		if err != nil {
+			return e.Next()
+		}
+
+		processingStage := record.GetString("processingStage")
+		valueAtRisk := record.GetFloat("valueAtRisk")
+
+		lossEvent := core.NewRecord(lossEventsColl)
+		lossEvent.Set("batch", batchId)
+		lossEvent.Set("processingStage", processingStage)
+		lossEvent.Set("lossCategory", categoryFromAlertType(record.GetString("type")))
+		lossEvent.Set("weightLostKg", 0) // estimated later
+		lossEvent.Set("valueLost", valueAtRisk)
+		lossEvent.Set("detectedBy", record.GetString("sensor"))
+		lossEvent.Set("prevented", false)
+		lossEvent.Set("alertId", record.Id)
+		lossEvent.Set("notes", record.GetString("message"))
+
+		if err := app.Save(lossEvent); err != nil {
+			log.Printf("Warning: failed auto-create loss event: %v", err)
+		}
+
 		return e.Next()
 	})
 
@@ -492,6 +573,411 @@ func handleDashboardSummary(app *pocketbase.PocketBase) func(e *core.RequestEven
 
 		return e.JSON(200, result)
 	}
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Loss Reduction API Handlers
+// ═══════════════════════════════════════════════════════════════
+
+// GET /api/custom/loss/summary
+func handleLossSummaryEndpoint(app *pocketbase.PocketBase) func(e *core.RequestEvent) error {
+	return func(e *core.RequestEvent) error {
+		batchesColl, err := app.FindCollectionByNameOrId("batches")
+		if err != nil {
+			return e.JSON(500, map[string]string{"error": "batches collection not found"})
+		}
+
+		alertsColl, err := app.FindCollectionByNameOrId("alerts")
+		if err != nil {
+			return e.JSON(500, map[string]string{"error": "alerts collection not found"})
+		}
+
+		allBatches, _ := app.FindRecordsByFilter(batchesColl, "1=1", "-startedAt", 0, 0)
+
+		activeZones := 0
+		var totalCherryKg, goodLossKg, badLossKg, lossValueEstimate float64
+		processMap := map[string]int{}
+
+		for _, b := range allBatches {
+			if b.GetString("status") == "active" {
+				activeZones++
+			}
+			if w := b.GetFloat("initialWeightKg"); w > 0 {
+				totalCherryKg += w
+			}
+			if gl := b.GetFloat("goodLossKg"); gl > 0 {
+				goodLossKg += gl
+			}
+			if bl := b.GetFloat("badLossKg"); bl > 0 {
+				badLossKg += bl
+			}
+			if lv := b.GetFloat("lossValueEstimate"); lv > 0 {
+				lossValueEstimate += lv
+			}
+			pt := b.GetString("processType")
+			if pt != "" {
+				processMap[pt]++
+			}
+		}
+
+		// Loss prevented from loss_events
+		lossEventsColl, _ := app.FindCollectionByNameOrId("loss_events")
+		var lossPreventedKg, lossPreventedValue float64
+		if lossEventsColl != nil {
+			prevented, _ := app.FindRecordsByFilter(lossEventsColl, "prevented=true", "-created", 0, 0)
+			for _, le := range prevented {
+				lossPreventedKg += le.GetFloat("weightLostKg")
+				lossPreventedValue += le.GetFloat("valueLost")
+			}
+		}
+
+		// Sensor investment (estimated at $50 per active zone)
+		sensorInvestment := float64(activeZones) * 50.0
+
+		// ROI
+		var roi float64
+		if sensorInvestment > 0 {
+			roi = math.Round((lossPreventedValue-sensorInvestment)/sensorInvestment*10000) / 100
+		}
+
+		// Alerts by tier
+		tierMap := map[string]int{"green": 0, "yellow": 0, "red": 0}
+		unresolved, _ := app.FindRecordsByFilter(alertsColl, "resolved=false", "-created", 0, 0)
+		for _, a := range unresolved {
+			t := a.GetString("alertTier")
+			if t != "" {
+				tierMap[t]++
+			}
+		}
+
+		// Loss by stage
+		stageBreakdowns := buildStageBreakdowns(app, allBatches)
+
+		// Loss by category
+		categoryBreakdowns := buildCategoryBreakdowns(app)
+
+		// Recent alerts
+		recentAlertsRaw, _ := app.FindRecordsByFilter(alertsColl, "resolved=false", "-created", 5, 0)
+		recentAlerts := make([]map[string]interface{}, 0, len(recentAlertsRaw))
+		for _, a := range recentAlertsRaw {
+			recentAlerts = append(recentAlerts, map[string]interface{}{
+				"id":               a.Id,
+				"type":             a.GetString("type"),
+				"severity":         a.GetString("severity"),
+				"alertTier":        a.GetString("alertTier"),
+				"message":          a.GetString("message"),
+				"responseProtocol": a.GetString("responseProtocol"),
+				"processingStage":  a.GetString("processingStage"),
+				"valueAtRisk":      a.GetFloat("valueAtRisk"),
+				"resolved":         a.GetBool("resolved"),
+				"created":          a.GetString("created"),
+			})
+		}
+
+		// Process breakdown
+		processByType := make([]map[string]interface{}, 0)
+		for pt, count := range processMap {
+			processByType = append(processByType, map[string]interface{}{
+				"processType": pt,
+				"count":       count,
+			})
+		}
+
+		summary := LossSummary{
+			ActiveZones:        activeZones,
+			TotalCherryKg:      math.Round(totalCherryKg*100) / 100,
+			GoodLossKg:         math.Round(goodLossKg*100) / 100,
+			BadLossKg:          math.Round(badLossKg*100) / 100,
+			LossValueEstimate:  math.Round(lossValueEstimate*100) / 100,
+			LossPreventedKg:    math.Round(lossPreventedKg*100) / 100,
+			LossPreventedValue: math.Round(lossPreventedValue*100) / 100,
+			SensorInvestment:   math.Round(sensorInvestment*100) / 100,
+			ROI:                roi,
+			AlertsByTier:       tierMap,
+			LossByStage:        stageBreakdowns,
+			LossByCategory:     categoryBreakdowns,
+			RecentAlerts:       recentAlerts,
+			ProcessByType:      processByType,
+		}
+
+		return e.JSON(200, summary)
+	}
+}
+
+// GET /api/custom/loss/stages
+func handleLossStages(app *pocketbase.PocketBase) func(e *core.RequestEvent) error {
+	return func(e *core.RequestEvent) error {
+		batchesColl, err := app.FindCollectionByNameOrId("batches")
+		if err != nil {
+			return e.JSON(500, map[string]string{"error": "batches collection not found"})
+		}
+
+		allBatches, _ := app.FindRecordsByFilter(batchesColl, "1=1", "-startedAt", 0, 0)
+		breakdowns := buildStageBreakdowns(app, allBatches)
+		return e.JSON(200, breakdowns)
+	}
+}
+
+// GET /api/custom/loss/events
+func handleLossEvents(app *pocketbase.PocketBase) func(e *core.RequestEvent) error {
+	return func(e *core.RequestEvent) error {
+		lossEventsColl, err := app.FindCollectionByNameOrId("loss_events")
+		if err != nil {
+			return e.JSON(200, []interface{}{})
+		}
+
+		events, _ := app.FindRecordsByFilter(lossEventsColl, "1=1", "-created", 100, 0)
+
+		result := make([]map[string]interface{}, 0, len(events))
+		for _, ev := range events {
+			result = append(result, map[string]interface{}{
+				"id":              ev.Id,
+				"batch":           ev.GetString("batch"),
+				"processingStage": ev.GetString("processingStage"),
+				"lossCategory":    ev.GetString("lossCategory"),
+				"weightLostKg":    ev.GetFloat("weightLostKg"),
+				"valueLost":       ev.GetFloat("valueLost"),
+				"detectedBy":      ev.GetString("detectedBy"),
+				"prevented":       ev.GetBool("prevented"),
+				"alertId":         ev.GetString("alertId"),
+				"notes":           ev.GetString("notes"),
+				"created":         ev.GetString("created"),
+			})
+		}
+
+		return e.JSON(200, result)
+	}
+}
+
+// POST /api/custom/loss/events
+func handleCreateLossEvent(app *pocketbase.PocketBase) func(e *core.RequestEvent) error {
+	return func(e *core.RequestEvent) error {
+		type createRequest struct {
+			Batch           string  `json:"batch"`
+			ProcessingStage string  `json:"processingStage"`
+			LossCategory    string  `json:"lossCategory"`
+			WeightLostKg    float64 `json:"weightLostKg"`
+			ValueLost       float64 `json:"valueLost"`
+			Notes           string  `json:"notes"`
+		}
+
+		var req createRequest
+		if err := e.BindBody(&req); err != nil {
+			return e.JSON(400, map[string]string{"error": "invalid request body"})
+		}
+
+		lossEventsColl, err := app.FindCollectionByNameOrId("loss_events")
+		if err != nil {
+			return e.JSON(500, map[string]string{"error": "loss_events collection not found"})
+		}
+
+		record := core.NewRecord(lossEventsColl)
+		record.Set("batch", req.Batch)
+		record.Set("processingStage", req.ProcessingStage)
+		record.Set("lossCategory", req.LossCategory)
+		record.Set("weightLostKg", req.WeightLostKg)
+		record.Set("valueLost", req.ValueLost)
+		record.Set("prevented", false)
+		record.Set("notes", req.Notes)
+
+		if err := app.Save(record); err != nil {
+			return e.JSON(500, map[string]string{"error": err.Error()})
+		}
+
+		return e.JSON(201, map[string]interface{}{
+			"id":      record.Id,
+			"created": record.GetString("created"),
+		})
+	}
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Loss Reduction Helpers
+// ═══════════════════════════════════════════════════════════════
+
+func buildStageBreakdowns(_ core.App, batches []*core.Record) []StageLossBreakdown {
+	stageOrder := []string{
+		"cherry_reception", "depulping", "fermentation",
+		"washing", "drying", "stabilization", "hulling", "storage",
+	}
+	stageLabels := map[string]string{
+		"cherry_reception": "Cherry Reception", "depulping": "Depulping",
+		"fermentation": "Fermentation", "washing": "Washing",
+		"drying": "Drying", "stabilization": "Stabilization",
+		"hulling": "Hulling", "storage": "Storage",
+	}
+
+	// Aggregate by stage
+	type agg struct {
+		initial, expected, actual, goodLoss, badLoss float64
+		count                                          int
+	}
+	stageAgg := map[string]*agg{}
+	for _, s := range stageOrder {
+		stageAgg[s] = &agg{}
+	}
+
+	for _, b := range batches {
+		stage := b.GetString("processingStage")
+		if stage == "" {
+			stage = "drying"
+		}
+		sa, ok := stageAgg[stage]
+		if !ok {
+			sa = &agg{}
+			stageAgg[stage] = sa
+		}
+
+		if w := b.GetFloat("initialWeightKg"); w > 0 {
+			sa.initial += w
+		}
+		if w := b.GetFloat("latestWeight"); w > 0 {
+			sa.actual += w
+		}
+		if gl := b.GetFloat("goodLossKg"); gl > 0 {
+			sa.goodLoss += gl
+		}
+		if bl := b.GetFloat("badLossKg"); bl > 0 {
+			sa.badLoss += bl
+		}
+		sa.count++
+	}
+
+	var result []StageLossBreakdown
+	for _, stage := range stageOrder {
+		sa := stageAgg[stage]
+		if sa.count == 0 {
+			continue
+		}
+
+		// Expected weight: use first batch's processType to look up retention
+		expectedWeight := sa.initial * 0.5 // placeholder
+		if sa.initial > 0 && sa.count > 0 {
+			// Find first batch at this stage for expected retention
+			for _, b := range batches {
+				if b.GetString("processingStage") == stage {
+					pt := b.GetString("processType")
+					ret := expectedRetention(stage, pt)
+					expectedWeight = sa.initial * ret
+					break
+				}
+			}
+		}
+
+		badLossPct := 0.0
+		if expectedWeight > 0 {
+			badLossPct = math.Round(sa.badLoss/expectedWeight*1000) / 10
+		}
+
+		pricePerKg := 4.50 // default specialty price
+		for _, b := range batches {
+			if p := b.GetFloat("pricePerKg"); p > 0 {
+				pricePerKg = p
+				break
+			}
+		}
+		valueAtRisk := math.Round(sa.badLoss*pricePerKg*100) / 100
+
+		result = append(result, StageLossBreakdown{
+			Stage:            stage,
+			StageLabel:       stageLabels[stage],
+			InitialWeightKg:  math.Round(sa.initial*100) / 100,
+			ExpectedWeightKg: math.Round(expectedWeight*100) / 100,
+			ActualWeightKg:   math.Round(sa.actual*100) / 100,
+			GoodLossKg:       math.Round(sa.goodLoss*100) / 100,
+			BadLossKg:        math.Round(sa.badLoss*100) / 100,
+			BadLossPercent:   badLossPct,
+			ValueAtRisk:      valueAtRisk,
+		})
+	}
+
+	return result
+}
+
+func buildCategoryBreakdowns(app core.App) []CategoryLossBreakdown {
+	categoryLabels := map[string]string{
+		"mold": "Mold Growth", "over_ferment": "Over-Fermentation",
+		"under_dry": "Under-Drying", "case_hardening": "Case Hardening",
+		"re_wetting": "Re-Wetting", "insect": "Insect Damage",
+		"OTA_risk": "OTA Contamination", "cherry_souring": "Cherry Souring",
+		"physical_damage": "Physical Damage", "other": "Other",
+	}
+
+	lossEventsColl, err := app.FindCollectionByNameOrId("loss_events")
+	if err != nil {
+		return nil
+	}
+
+	events, _ := app.FindRecordsByFilter(lossEventsColl, "1=1", "-created", 0, 0)
+
+	type catAgg struct {
+		weight, value float64
+		count, preventedCount int
+	}
+	catMap := map[string]*catAgg{}
+
+	for _, ev := range events {
+		cat := ev.GetString("lossCategory")
+		if cat == "" {
+			cat = "other"
+		}
+		ca, ok := catMap[cat]
+		if !ok {
+			ca = &catAgg{}
+			catMap[cat] = ca
+		}
+		ca.weight += ev.GetFloat("weightLostKg")
+		ca.value += ev.GetFloat("valueLost")
+		ca.count++
+		if ev.GetBool("prevented") {
+			ca.preventedCount++
+		}
+	}
+
+	var result []CategoryLossBreakdown
+	for cat, ca := range catMap {
+		result = append(result, CategoryLossBreakdown{
+			Category:       cat,
+			CategoryLabel:  categoryLabels[cat],
+			WeightKg:       math.Round(ca.weight*100) / 100,
+			Value:          math.Round(ca.value*100) / 100,
+			Count:          ca.count,
+			PreventedCount: ca.preventedCount,
+		})
+	}
+
+	return result
+}
+
+func categoryFromAlertType(alertType string) string {
+	mapping := map[string]string{
+		"cherry_delayed":           "cherry_souring",
+		"cherry_pile_hot":          "cherry_souring",
+		"cherry_pile_warm":         "cherry_souring",
+		"ph_critical_low":          "over_ferment",
+		"ph_dropped":               "over_ferment",
+		"ph_stalled":               "other",
+		"fermentation_hot":         "over_ferment",
+		"fermentation_warm":        "over_ferment",
+		"fermentation_cold":        "other",
+		"co2_critical":             "other",
+		"co2_high":                 "other",
+		"rain_detected":            "re_wetting",
+		"drying_humidity_high":     "mold",
+		"drying_humidity_elevated": "mold",
+		"drying_too_hot":           "case_hardening",
+		"drying_warm":              "case_hardening",
+		"storage_ota_risk":         "OTA_risk",
+		"storage_conditions_elevated": "OTA_risk",
+		"storage_condensation":     "mold",
+		"weight_loss_critical":     "other",
+		"weight_loss_significant":  "other",
+		"weight_loss_elevated":     "other",
+	}
+	if cat, ok := mapping[alertType]; ok {
+		return cat
+	}
+	return "other"
 }
 
 // ═══════════════════════════════════════════════════════════════

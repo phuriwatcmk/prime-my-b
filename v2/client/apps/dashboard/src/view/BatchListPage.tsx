@@ -1,12 +1,12 @@
-// ─── Batch List Page ──────────────────────────────────────────
-// Lists all batches with status and process type filters.
+// ─── Zone List Page ───────────────────────────────────────────
+// Lists all monitoring zones with status, process, and loss data.
 
 import { useState } from 'react';
 import {
   Card, Text, Group, Badge, Stack, Box, Center, Skeleton,
 } from '@mantine/core';
 import {
-  IconPlus, IconFlask, IconClock, IconCircleCheck,
+  IconPlus, IconRadar2, IconClock, IconCircleCheck,
   IconPlayerPause, IconAlertCircle,
 } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
@@ -60,10 +60,10 @@ export function BatchListPage() {
         <Group justify="space-between">
           <Box>
             <Text size="xl" fw={800}>
-              Batches
+              Monitor Zones
             </Text>
             <Text size="xs" c="dimmed" ff="'Space Mono', monospace" mt={2}>
-              {state.batches.length} total batches
+              {state.batches.length} total zones
             </Text>
           </Box>
           <Badge
@@ -74,7 +74,7 @@ export function BatchListPage() {
             style={{ cursor: 'pointer' }}
             onClick={() => setNewBatchOpened(true)}
           >
-            New Batch
+            New Zone
           </Badge>
         </Group>
 
@@ -143,15 +143,15 @@ export function BatchListPage() {
           <Card withBorder p="xl">
             <Center>
               <Stack align="center">
-                <IconFlask size={40} color="var(--mantine-color-dimmed)" opacity={0.4} />
-                <Text size="sm" c="dimmed">No batches found</Text>
+                <IconRadar2 size={40} color="var(--mantine-color-dimmed)" opacity={0.4} />
+                <Text size="sm" c="dimmed">No zones found</Text>
                 <Badge
                   variant="outline"
                   color="forest-green"
                   style={{ cursor: 'pointer' }}
                   onClick={() => setNewBatchOpened(true)}
                 >
-                  Create your first batch
+                  Create your first zone
                 </Badge>
               </Stack>
             </Center>
@@ -176,7 +176,7 @@ export function BatchListPage() {
                     e.currentTarget.style.boxShadow = '';
                     e.currentTarget.style.borderColor = '';
                   }}
-                  onClick={() => navigate(`/batches/${batch.id}`)}
+                  onClick={() => navigate(`/zones/${batch.id}`)}
                 >
                   <Group justify="space-between" align="flex-start" wrap="nowrap">
                     <Box style={{ flex: 1, minWidth: 0 }}>
@@ -205,8 +205,10 @@ export function BatchListPage() {
                             {new Date(batch.startedAt).toLocaleDateString()}
                           </Text>
                         </Group>
-                        {batch.currentStage && (
-                          <Badge size="xs" variant="light" tt="capitalize">{batch.currentStage}</Badge>
+                        {batch.processingStage && (
+                          <Badge size="xs" variant="light" tt="capitalize">
+                            {batch.processingStage.replace(/_/g, ' ')}
+                          </Badge>
                         )}
                       </Group>
                     </Box>
@@ -224,22 +226,21 @@ export function BatchListPage() {
                           {batch.latestTemp?.toFixed(1) ?? '—'}
                         </Text>
                       </Box>
-                      {(() => {
-                        const actual = batch.actualCuppingScore != null && batch.actualCuppingScore > 0 ? batch.actualCuppingScore : null;
-                        const predicted = batch.predictedScore != null && batch.predictedScore > 0 ? batch.predictedScore : null;
-                        const display = actual ?? predicted;
-                        if (display == null) return null;
-                        return (
-                          <Box ta="right" miw={40}>
-                            <Text fz={9} c="dimmed" ff="'Space Mono', monospace">
-                              {actual != null ? 'actual' : 'predicted'}
-                            </Text>
-                            <Text size="md" fw={800} c={actual != null ? 'muted-gold.6' : 'dimmed'}>
-                              {display.toFixed(1)}
+                      {batch.badLossKg != null && batch.badLossKg > 0 ? (
+                          <Box ta="right" miw={50}>
+                            <Text fz={9} c="red.6" ff="'Space Mono', monospace">bad loss</Text>
+                            <Text size="sm" fw={800} c="red.6" ff="'Space Mono', monospace">
+                              {batch.badLossKg.toFixed(1)} kg
                             </Text>
                           </Box>
-                        );
-                      })()}
+                        ) : batch.latestWeight != null && batch.initialWeightKg != null && batch.latestWeight > 0 ? (
+                          <Box ta="right" miw={50}>
+                            <Text fz={9} c="forest-green.6" ff="'Space Mono', monospace">on track</Text>
+                            <Text size="sm" fw={600} c="dimmed" ff="'Space Mono', monospace">
+                              {batch.latestWeight.toFixed(1)} kg
+                            </Text>
+                          </Box>
+                        ) : null}
                     </Group>
                   </Group>
                 </Card>
@@ -252,7 +253,7 @@ export function BatchListPage() {
       <NewBatchModal
         opened={newBatchOpened || state.demo.openNewBatch}
         onClose={() => { if (!state.demo.active) setNewBatchOpened(false); }}
-        onCreated={(batchId) => navigate(`/batches/${batchId}`)}
+        onCreated={(batchId) => navigate(`/zones/${batchId}`)}
       />
     </Box>
   );

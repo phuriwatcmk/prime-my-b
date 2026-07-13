@@ -61,8 +61,32 @@ export interface AlertRecord {
     | 'anomaly_detected'
     | 'ph_dropped'
     | 'temperature_high'
-    | 'co2_critical';
+    | 'co2_critical'
+    | 'rain_detected'
+    | 'drying_humidity_high'
+    | 'drying_humidity_elevated'
+    | 'drying_too_hot'
+    | 'drying_warm'
+    | 'ph_critical_low'
+    | 'ph_stalled'
+    | 'fermentation_hot'
+    | 'fermentation_warm'
+    | 'fermentation_cold'
+    | 'co2_high'
+    | 'cherry_delayed'
+    | 'cherry_pile_hot'
+    | 'cherry_pile_warm'
+    | 'storage_ota_risk'
+    | 'storage_conditions_elevated'
+    | 'storage_condensation'
+    | 'weight_loss_critical'
+    | 'weight_loss_significant'
+    | 'weight_loss_elevated';
   severity: 'low' | 'medium' | 'high' | 'critical';
+  alertTier?: 'green' | 'yellow' | 'red';
+  processingStage?: string;
+  responseProtocol?: string;
+  valueAtRisk?: number;
   message: string;
   threshold?: number;
   currentValue?: number;

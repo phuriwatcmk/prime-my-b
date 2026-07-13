@@ -140,11 +140,7 @@ func init() {
 				CollectionId: batches.Id,
 			},
 			&core.TextField{Name: "sensor"},  // keep for backward compat
-			&core.SelectField{
-				Name:     "type",
-				Required: true,
-				Values:   []string{"threshold_exceeded", "sensor_offline", "anomaly_detected", "ph_dropped", "temperature_high", "co2_critical"},
-			},
+			&core.TextField{Name: "type", Required: true},
 			&core.SelectField{
 				Name:     "severity",
 				Required: true,

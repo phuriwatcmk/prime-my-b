@@ -7,21 +7,21 @@ import {
   AppShell, NavLink, Group, Text, ActionIcon, Box, Badge, Divider, Loader,
 } from '@mantine/core';
 import {
-  IconDashboard, IconFlask, IconBell, IconMenu2, IconX, IconGauge, IconBookmark,
-  IconPlayerPlayFilled,
+  IconShieldCheck, IconBell, IconMenu2, IconX, IconGauge,
+  IconReport, IconCoin, IconRadar2,
 } from '@tabler/icons-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useStore, dispatch } from '../state/store';
 import { createEffects, type Effects } from '../effects';
-import { PitchDemo } from './PitchDemo';
 
 const effects: Effects = createEffects(dispatch as any);
 
 const NAV_ITEMS = [
-  { href: '/', label: 'Dashboard', icon: IconDashboard },
-  { href: '/batches', label: 'Batches', icon: IconFlask },
+  { href: '/', label: 'Loss Dashboard', icon: IconShieldCheck },
+  { href: '/zones', label: 'Monitor Zones', icon: IconRadar2 },
   { href: '/alerts', label: 'Alerts', icon: IconBell },
-  { href: '/recipes', label: 'Recipes', icon: IconBookmark },
+  { href: '/events', label: 'Loss Events', icon: IconReport },
+  { href: '/financials', label: 'Financials', icon: IconCoin },
   { href: '/demo', label: 'Sensor Demo', icon: IconGauge },
 ];
 
@@ -61,7 +61,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               bg="forest-green.6"
               style={{ borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             >
-              <IconFlask size={16} color="white" />
+              <IconShieldCheck size={16} color="white" />
             </Box>
             <Box>
               <Text size="xs" fw={800} tt="uppercase" lts="0.08em" c="forest-green.6" lh={1.1}>
@@ -71,7 +71,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 Lanna Plus
               </Text>
               <Text fz={8} c="dimmed" ff="'Space Mono', monospace" mt={1}>
-                Fermentation Copilot
+                Loss Reduction Monitor
               </Text>
             </Box>
           </Group>
@@ -123,20 +123,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
           })}
 
           <Divider color="warm-ivory.4" my="sm" />
-
-          <NavLink
-            label={<Text size="sm" fw={700}>Pitch Demo</Text>}
-            description="Auto-play the RAG story"
-            leftSection={<IconPlayerPlayFilled size={16} />}
-            variant="light"
-            color="muted-gold"
-            active={state.demo.active}
-            style={{ borderRadius: 'var(--mantine-radius-md)' }}
-            onClick={() => {
-              setMobileNavOpen(false);
-              dispatch({ type: state.demo.active ? 'demo/STOP' : 'demo/START' });
-            }}
-          />
         </Box>
       </AppShell.Navbar>
 
@@ -160,7 +146,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             >
               {mobileNavOpen ? <IconX size={20} /> : <IconMenu2 size={20} />}
             </ActionIcon>
-            <Text size="sm" fw={700}>Fermentation Copilot</Text>
+            <Text size="sm" fw={700}>Loss Reduction Monitor</Text>
           </Group>
           {state.loading && <Loader size="xs" />}
         </Group>
@@ -170,9 +156,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <AppShell.Main style={{ background: 'var(--mantine-color-body)', minHeight: '100vh' }}>
         {children}
       </AppShell.Main>
-
-      {/* Pitch Demo controller + narration overlay */}
-      <PitchDemo />
     </AppShell>
   );
 }

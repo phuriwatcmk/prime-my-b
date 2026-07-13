@@ -9,7 +9,7 @@ export function AlertBatchLink({ batchId }: { batchId?: string | null }) {
   return (
     <Text
       component={Link}
-      to={`/batches/${batchId}`}
+      to={`/zones/${batchId}`}
       size="xs"
       c="forest-green.6"
       fw={500}

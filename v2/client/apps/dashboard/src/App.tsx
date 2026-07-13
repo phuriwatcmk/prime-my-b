@@ -1,15 +1,15 @@
 // ─── Dashboard App — Root View (Elm Architecture) ─────────────
-// Routes: / → Dashboard, /batches → Batch List,
-//         /batches/:id → Batch Detail, /alerts → Alerts Page
+// Loss Reduction Monitor — alert-first loss prevention dashboard.
 
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Layout } from './view/Layout';
-import { DashboardPage } from './view/DashboardPage';
+import { LossDashboard } from './view/LossDashboard';
 import { BatchListPage } from './view/BatchListPage';
 import { BatchDetailPage } from './view/BatchDetailPage';
 import { AnalysisPage } from './view/AnalysisPage';
 import { AlertsPage } from './view/AlertsPage';
-import { RecipesPage } from './view/RecipesPage';
+import { LossEventsPage } from './view/LossEventsPage';
+import { FinancialsPage } from './view/FinancialsPage';
 import { DemoLayout } from './view/demo/DemoLayout';
 import { DemoSensorPage } from './view/demo/DemoSensorPage';
 
@@ -26,12 +26,13 @@ function App() {
           element={
             <Layout>
               <Routes>
-                <Route path="/" element={<DashboardPage />} />
-                <Route path="/batches" element={<BatchListPage />} />
-                <Route path="/batches/:id" element={<BatchDetailPage />} />
-                <Route path="/batches/:id/analysis" element={<AnalysisPage />} />
+                <Route path="/" element={<LossDashboard />} />
+                <Route path="/zones" element={<BatchListPage />} />
+                <Route path="/zones/:id" element={<BatchDetailPage />} />
+                <Route path="/zones/:id/loss-assessment" element={<AnalysisPage />} />
                 <Route path="/alerts" element={<AlertsPage />} />
-                <Route path="/recipes" element={<RecipesPage />} />
+                <Route path="/events" element={<LossEventsPage />} />
+                <Route path="/financials" element={<FinancialsPage />} />
               </Routes>
             </Layout>
           }

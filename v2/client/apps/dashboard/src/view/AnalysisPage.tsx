@@ -1,6 +1,6 @@
 // ─── Analysis Page ─────────────────────────────────────────────
 // Full-page AI fermentation analysis for a single batch.
-// Route: /batches/:id/analysis
+// Route: /zones/:id/loss-assessment
 
 import {
   Box, Card, Text, Group, Badge, Stack, Grid, Progress,
@@ -415,7 +415,7 @@ export function AnalysisPage() {
     return (
       <Box p="xl" ta="center">
         <Text c="dimmed">Batch not found.</Text>
-        <Button variant="outline" mt="md" onClick={() => navigate('/batches')}>Back to batches</Button>
+        <Button variant="outline" mt="md" onClick={() => navigate('/zones')}>Back to zones</Button>
       </Box>
     );
   }
@@ -456,7 +456,7 @@ export function AnalysisPage() {
           <Group gap="sm">
             <Button
               component={Link}
-              to={`/batches/${id}`}
+              to={`/zones/${id}`}
               variant="subtle"
               size="xs"
               leftSection={<IconArrowLeft size={14} />}

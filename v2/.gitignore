@@ -1,0 +1,18 @@
+# Dependencies
+client/node_modules/
+client/**/node_modules/
+
+# Build
+client/**/dist/
+client/**/.turbo/
+client/**/*.tsbuildinfo
+
+# Lock
+client/bun.lockb
+
+# Server
+server/pb_data/
+server/pb_migrations/  # auto-generated from Go migrations
+
+# OS
+.DS_Store

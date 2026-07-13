@@ -26,7 +26,6 @@ client/**/dist/
 client/**/.turbo/
 client/bun.lockb
 client/**/*.tsbuildinfo
-
 # ---- Server ----
 server/pocketbase
 server/go.sum
@@ -40,6 +39,18 @@ infra/.env
 .env.local
 .env.*.local
 repo/
+
+# ---- v2 Client ----
+v2/client/node_modules/
+v2/client/**/node_modules/
+v2/client/**/dist/
+v2/client/**/.turbo/
+v2/client/bun.lockb
+v2/client/**/*.tsbuildinfo
+
+# ---- v2 Plan Docs (internal dev) ----
+v2/LOSS-REDUCTION-PLAN.md
+v2/plan.md
 
 
 .playwright-mcp

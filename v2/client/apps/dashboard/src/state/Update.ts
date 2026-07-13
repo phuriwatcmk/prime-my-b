@@ -105,6 +105,9 @@ export function update(state: AppState, action: AppAction): AppState {
     case 'alert/SET_SEVERITY_FILTER':
       return { ...state, alertSeverityFilter: action.payload.filter };
 
+    case 'alert/SET_TIER_FILTER':
+      return { ...state, alertTierFilter: action.payload.tier };
+
     case 'alert/TOGGLE_SHOW_ACKNOWLEDGED':
       return { ...state, showAcknowledgedAlerts: action.payload.show };
 
@@ -129,6 +132,28 @@ export function update(state: AppState, action: AppAction): AppState {
 
     case 'recipe/RETRIEVE_CLEAR':
       return { ...state, retrievedReference: null };
+
+    // ── Loss ──
+    case 'loss/FETCH_SUMMARY_SUCCESS':
+      return { ...state, lossSummary: action.payload.summary };
+
+    case 'loss/FETCH_EVENTS_SUCCESS':
+      return { ...state, lossEvents: action.payload.events };
+
+    case 'loss/FETCH_STAGE_BREAKDOWN_SUCCESS':
+      return { ...state, stageBreakdowns: action.payload.breakdowns };
+
+    case 'loss/FETCH_CATEGORY_BREAKDOWN_SUCCESS':
+      return { ...state, categoryBreakdowns: action.payload.breakdowns };
+
+    case 'loss/SELECT_STAGE':
+      return { ...state, selectedStage: action.payload.stage };
+
+    case 'loss/RECORD_EVENT':
+      return {
+        ...state,
+        lossEvents: [action.payload.event, ...state.lossEvents],
+      };
 
     // ── Pitch Demo ──
     case 'demo/START':

@@ -6,7 +6,8 @@ import type {
 } from '@prime-my-brain/store';
 import type {
   BatchRecord, BatchAnalysis, AnalysisHistoryEntry, DashboardSummary,
-  BatchStatus, ProcessType, AlertSeverity, Recipe, RetrievedReference,
+  BatchStatus, ProcessType, AlertSeverity, AlertTier, Recipe, RetrievedReference,
+  LossSummary, LossEvent, StageLossBreakdown, CategoryLossBreakdown, ProcessingStage,
 } from './Model';
 
 // ─── Pitch Demo Actions ───────────────────────────────────────
@@ -56,6 +57,7 @@ export type AlertAction =
   | { type: 'alert/FETCH_SUCCESS'; payload: { alerts: AlertRecord[] } }
   | { type: 'alert/RESOLVE'; payload: { alertId: string } }
   | { type: 'alert/SET_SEVERITY_FILTER'; payload: { filter: AlertSeverity | 'all' } }
+  | { type: 'alert/SET_TIER_FILTER'; payload: { tier: AlertTier | 'all' } }
   | { type: 'alert/TOGGLE_SHOW_ACKNOWLEDGED'; payload: { show: boolean } };
 
 // ─── Dashboard Summary Actions ────────────────────────────────
@@ -69,6 +71,15 @@ export type RecipeAction =
   | { type: 'recipe/RETRIEVE_SUCCESS'; payload: { reference: RetrievedReference | null } }
   | { type: 'recipe/RETRIEVE_CLEAR' };
 
+// ─── Loss Reduction Actions ───────────────────────────────────
+export type LossAction =
+  | { type: 'loss/FETCH_SUMMARY_SUCCESS'; payload: { summary: LossSummary } }
+  | { type: 'loss/FETCH_EVENTS_SUCCESS'; payload: { events: LossEvent[] } }
+  | { type: 'loss/FETCH_STAGE_BREAKDOWN_SUCCESS'; payload: { breakdowns: StageLossBreakdown[] } }
+  | { type: 'loss/FETCH_CATEGORY_BREAKDOWN_SUCCESS'; payload: { breakdowns: CategoryLossBreakdown[] } }
+  | { type: 'loss/SELECT_STAGE'; payload: { stage: ProcessingStage | null } }
+  | { type: 'loss/RECORD_EVENT'; payload: { event: LossEvent } };
+
 // ─── Root Action Union ────────────────────────────────────────
 export type AppAction =
   | BatchAction
@@ -78,6 +89,7 @@ export type AppAction =
   | AlertAction
   | SummaryAction
   | RecipeAction
+  | LossAction
   | DemoAction
   | { type: 'ui/CLEAR_ERROR' }
   | { type: 'ui/RESET' };

@@ -181,7 +181,7 @@ export function BatchDetailPage() {
     return (
       <Box p="xl" ta="center">
         <Text c="dimmed">Batch not found.</Text>
-        <Button variant="outline" mt="md" onClick={() => navigate('/batches')}>
+        <Button variant="outline" mt="md" onClick={() => navigate('/zones')}>
           Back to batches
         </Button>
       </Box>
@@ -224,7 +224,7 @@ export function BatchDetailPage() {
             <ActionIcon
               variant="subtle" color="gray" size="sm"
               mt={4}
-              onClick={() => navigate('/batches')}
+              onClick={() => navigate('/zones')}
             >
               <IconArrowLeft size={16} />
             </ActionIcon>
@@ -467,7 +467,7 @@ export function BatchDetailPage() {
                         </Button>
                         <Button
                           component={Link}
-                          to={`/batches/${id}/analysis`}
+                          to={`/zones/${id}/analysis`}
                           size="xs"
                           variant="subtle"
                           color="gray"
@@ -542,7 +542,7 @@ export function BatchDetailPage() {
                       </Button>
                       <Button
                         component={Link}
-                        to={`/batches/${id}/analysis`}
+                        to={`/zones/${id}/analysis`}
                         size="xs"
                         variant="filled"
                         color="forest-green"
