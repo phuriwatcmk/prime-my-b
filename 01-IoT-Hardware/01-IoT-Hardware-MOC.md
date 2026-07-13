@@ -6,6 +6,8 @@
 
 ## Sensors
 
+### Field & Environment Sensors
+
 | Sensor | File | Status |
 |--------|------|--------|
 | Soil Moisture | [[Soil-Moisture-Sensors]] | ✅ Complete |
@@ -17,6 +19,16 @@
 | Soil NPK | [[NPK-Sensors]] | ✅ Complete |
 | Wind Speed | [[Wind-Sensors]] | ✅ Complete |
 | Leaf Wetness | [[Leaf-Wetness-Sensors]] | ✅ Complete |
+
+### Processing & Machinery Sensors
+
+| Sensor | File | Status |
+|--------|------|--------|
+| Liquid pH (fermentation tank) | [[Liquid-pH-Sensors]] | ✅ Complete |
+| Grain Moisture (bean drying) | [[Grain-Moisture-Sensors]] | ✅ Complete |
+| Gas / VOC (fermentation off-flavor) | [[Gas-VOC-Sensors]] | ✅ Complete |
+| Pressure (anaerobic tank) | [[Pressure-Sensors]] | ✅ Complete |
+| Vibration (depulper/huller) | [[Vibration-Sensors]] | ✅ Complete |
 
 ## Microcontrollers
 

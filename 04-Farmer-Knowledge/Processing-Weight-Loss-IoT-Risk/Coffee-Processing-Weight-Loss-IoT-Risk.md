@@ -209,6 +209,8 @@ A hybrid method that removes the skin but leaves varying amounts of mucilage on 
 | Parchment | 10-12% of dry weight | ~4-5 kg | Good Loss (removed at milling) |
 | Green Bean (target) | 15-20% | 15-20 kg | **Product** |
 
+> **Pulp Byproduct Value**: Coffee pulp -- the exocarp and mesocarp removed during depulping -- is far more than a processing discard. It is a rich source of **antioxidants** (polyphenols, anthocyanins), **dietary fiber**, pectin, and fermentable sugars. These compounds make it a valuable co-product with multiple commercial applications: as a **food ingredient** (functional flours, cascara tea, natural colorants), **animal feed** (ensiled pulp for cattle, up to 20% of ruminant diets), or **organic fertilizer and compost**. In regions with established coffee processing infrastructure, pulp-derived products can generate secondary revenue streams that offset 5-15% of processing costs.
+
 ### 4.2 Washed Process Weight Loss Table
 
 Starting with **100 kg of fresh ripe cherries**:
@@ -272,6 +274,8 @@ Starting with **100 kg of fresh ripe cherries**:
 
 **Key Takeaway**: The total weight loss is remarkably consistent (84-87%) across all methods because the fundamental composition of the cherry does not change. What changes is the **defect risk** -- how much of the 15-20% of green bean you actually get to sell vs. having to throw away. Natural process has the highest bad loss (2-5%), washed has the lowest (1-2%), and honey sits in between. This is where IoT sensors deliver the most value: reducing the bad loss percentage.
 
+> **Pre-Roasting Context**: The weight loss journey does not end with green beans. During roasting, green coffee typically loses another **14-20%** of its weight, primarily through moisture evaporation and the release of CO2 and volatile compounds. Lighter roasts lose less (**11-13%**), while darker roasts lose more (**17-18%**). This means that from 100 kg of fresh cherry, the roaster ultimately receives only **~11-14 kg** of roasted coffee -- a total loss of **86-89%** from harvest to cup.
+
 ---
 
 ## 5. Defining "Good Loss" vs "Bad Loss" (Waste)
@@ -283,7 +287,7 @@ Good loss is the predictable, inherent weight reduction that occurs as part of t
 | Good Loss Category | What Happens | % of Cherry | Is It Waste? |
 |-------------------|--------------|-------------|--------------|
 | **Water Evaporation** | Moisture drops from ~60% to ~11% during drying | 40-50% | NO -- required for shelf stability |
-| **Pulp Removal** | Exocarp + mesocarp mechanically separated at depulper | 30-40% | NO -- byproduct with value (compost, biogas) |
+| **Pulp Removal** | Exocarp + mesocarp mechanically separated at depulper | 30-40% | NO -- rich co-product (antioxidants, dietary fiber, pectin); used for food ingredients, animal feed, or fertilizer |
 | **Mucilage Removal** | Sugar layer broken down by fermentation or washed away | 5-15% | NO -- dissolved sugars become wash water (treatable) |
 | **Parchment Removal** | Woody hull removed at dry mill | 3-5% | NO -- byproduct (fuel, mulch, animal bedding) |
 | **Silver Skin** | Thin membrane lost during roasting | ~1% | NO -- becomes chaff (can be used as garden mulch) |
