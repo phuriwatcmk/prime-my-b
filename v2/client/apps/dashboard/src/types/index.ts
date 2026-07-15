@@ -2,7 +2,10 @@
 // Re-export state types from Elm Architecture modules
 
 export type {
-  AppState, BatchRecord, BatchAnalysis, DashboardSummary,
-  BatchStatus, ProcessType, AlertSeverity,
+  AppState, LotRecord, BatchRecord, BatchAnalysis, DashboardSummary,
+  LotStatus, BatchStatus, ProcessType, AlertSeverity, AlertTier,
+  ProcessingStage, MonitoringPhase, LossCategory, LossEvent,
+  StageLossBreakdown, CategoryLossBreakdown, LossSummary,
+  LotCreationForm, ReworkEntry,
 } from '../state/Model';
 export type { AppAction } from '../state/Actions';

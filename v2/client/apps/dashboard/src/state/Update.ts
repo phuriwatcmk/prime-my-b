@@ -3,39 +3,87 @@
 
 import type { AppState } from './Model';
 import type { AppAction } from './Actions';
-import { initialAppState, initialDemoState } from './Model';
+import { initialAppState, initialDemoState, INITIAL_LOT_FORM } from './Model';
 
 export function update(state: AppState, action: AppAction): AppState {
   switch (action.type) {
-    // ── Batch ──
-    case 'batch/FETCH_START':
+    // ── Lots ──
+    case 'lot/FETCH_START':
       return { ...state, loading: true, error: null };
 
-    case 'batch/FETCH_SUCCESS':
-      return { ...state, batches: action.payload.batches, loading: false };
+    case 'lot/FETCH_SUCCESS':
+      return { ...state, lots: action.payload.lots, loading: false };
 
-    case 'batch/FETCH_ERROR':
+    case 'lot/FETCH_ERROR':
       return { ...state, loading: false, error: action.payload.error };
 
-    case 'batch/SELECT':
-      return { ...state, selectedBatchId: action.payload.batchId };
+    case 'lot/SELECT':
+      return { ...state, selectedLotId: action.payload.lotId };
 
-    case 'batch/DESELECT':
-      return { ...state, selectedBatchId: null, batchAnalysis: null };
+    case 'lot/DESELECT':
+      return { ...state, selectedLotId: null, batchAnalysis: null };
 
-    case 'batch/SET_STATUS_FILTER':
-      return { ...state, batchStatusFilter: action.payload.filter };
+    case 'lot/SET_STATUS_FILTER':
+      return { ...state, lotStatusFilter: action.payload.filter };
 
-    case 'batch/SET_PROCESS_FILTER':
-      return { ...state, batchProcessFilter: action.payload.filter };
+    case 'lot/SET_PROCESS_FILTER':
+      return { ...state, lotProcessFilter: action.payload.filter };
 
-    case 'batch/UPDATE_SUCCESS':
+    case 'lot/UPDATE_SUCCESS':
       return {
         ...state,
-        batches: state.batches.map(b =>
-          b.id === action.payload.batch.id ? action.payload.batch : b
+        lots: state.lots.map(l =>
+          l.id === action.payload.lot.id ? action.payload.lot : l
         ),
       };
+
+    case 'lot/ADVANCE_STAGE':
+      return {
+        ...state,
+        lots: state.lots.map(l => {
+          if (l.id !== action.payload.lotId) return l;
+          return {
+            ...l,
+            processingStage: action.payload.toStage,
+            latestWeight: action.payload.weightKg,
+          };
+        }),
+      };
+
+    case 'lot/REWORK':
+      return {
+        ...state,
+        lots: state.lots.map(l => {
+          if (l.id !== action.payload.lotId) return l;
+          const reworkEntry = {
+            fromStage: action.payload.fromStage,
+            toStage: action.payload.toStage,
+            reason: action.payload.reason,
+            timestamp: new Date().toISOString(),
+          };
+          return {
+            ...l,
+            processingStage: action.payload.toStage,
+            reworkHistory: [...(l.reworkHistory ?? []), reworkEntry],
+          };
+        }),
+      };
+
+    // ── Lot Creation Wizard ──
+    case 'lot/WIZARD_SET_STEP':
+      return {
+        ...state,
+        lotCreationForm: { ...state.lotCreationForm, step: action.payload.step },
+      };
+
+    case 'lot/WIZARD_SET_FORM':
+      return {
+        ...state,
+        lotCreationForm: { ...state.lotCreationForm, ...action.payload.form },
+      };
+
+    case 'lot/WIZARD_RESET':
+      return { ...state, lotCreationForm: { ...INITIAL_LOT_FORM } };
 
     // ── Analysis ──
     case 'analysis/FETCH_SUCCESS':
@@ -58,10 +106,10 @@ export function update(state: AppState, action: AppAction): AppState {
       return { ...state, loading: false, error: action.payload.error };
 
     case 'sensor/SELECT':
-      return { ...state, selectedBatchId: action.payload.sensorId };
+      return { ...state, selectedLotId: action.payload.sensorId };
 
     case 'sensor/DESELECT':
-      return { ...state, selectedBatchId: null };
+      return { ...state, selectedLotId: null };
 
     // ── Reading ──
     case 'reading/FETCH_START':
@@ -191,6 +239,29 @@ export function update(state: AppState, action: AppAction): AppState {
 
     case 'ui/RESET':
       return initialAppState;
+
+    // ── Backward-compat: batch/* → lot/* ──
+    case 'batch/FETCH_START':
+      return { ...state, loading: true, error: null };
+    case 'batch/FETCH_SUCCESS':
+      return { ...state, lots: action.payload.batches ?? [], loading: false };
+    case 'batch/FETCH_ERROR':
+      return { ...state, loading: false, error: action.payload.error };
+    case 'batch/SELECT':
+      return { ...state, selectedLotId: action.payload.batchId };
+    case 'batch/DESELECT':
+      return { ...state, selectedLotId: null, batchAnalysis: null };
+    case 'batch/SET_STATUS_FILTER':
+      return { ...state, lotStatusFilter: action.payload.filter };
+    case 'batch/SET_PROCESS_FILTER':
+      return { ...state, lotProcessFilter: action.payload.filter };
+    case 'batch/UPDATE_SUCCESS':
+      return {
+        ...state,
+        lots: state.lots.map(l =>
+          l.id === action.payload.batch.id ? action.payload.batch : l
+        ),
+      };
 
     default:
       return state;

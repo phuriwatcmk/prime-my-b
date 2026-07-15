@@ -80,19 +80,19 @@ export function DemoSensorPage() {
         </Box>
 
         <ScrollArea style={{ flex: 1 }} p="sm" type="auto" offsetScrollbars>
-          {state.loading && state.batches.length === 0 ? (
+          {state.loading && state.lots.length === 0 ? (
             <Stack gap="xs">
               {Array.from({ length: 5 }).map((_, i) => (
                 <Skeleton key={i} height={72} radius="md" />
               ))}
             </Stack>
-          ) : state.batches.length === 0 ? (
+          ) : state.lots.length === 0 ? (
             <Center py="xl">
               <Text size="sm" c="dimmed">No batches available</Text>
             </Center>
           ) : (
             <Stack gap="xs">
-              {state.batches.map(b => {
+              {state.lots.map((b: any) => {
                 const selected = b.id === selectedId;
                 return (
                   <Paper
@@ -123,7 +123,7 @@ export function DemoSensorPage() {
                         <Box style={{ minWidth: 0 }}>
                           <Text size="sm" fw={600} truncate>{b.name}</Text>
                           <Group gap={6} mt={4}>
-                            <Badge size="xs" variant="dot" color={STATUS_COLOR[b.status]} tt="capitalize">
+                            <Badge size="xs" variant="dot" color={STATUS_COLOR[b.status as keyof typeof STATUS_COLOR]} tt="capitalize">
                               {b.status}
                             </Badge>
                             <Text size="xs" c="dimmed" ff="'Space Mono', monospace">

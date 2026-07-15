@@ -1,5 +1,6 @@
-// ─── Zone List Page ───────────────────────────────────────────
-// Lists all monitoring zones with status, process, and loss data.
+// ─── Lot List Page ────────────────────────────────────────────
+// Lists all monitoring lots with status, process, and loss data.
+// Temporary — will be replaced by Kanban pipeline board in Step 2.
 
 import { useState } from 'react';
 import {
@@ -10,11 +11,10 @@ import {
   IconPlayerPause, IconAlertCircle,
 } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
-import { NewBatchModal } from './NewBatchModal';
+import { LotCreationWizard } from './LotCreationWizard';
 import { useStore } from '../state/store';
-import type { BatchStatus, ProcessType } from '../state/Model';
+import type { LotStatus, ProcessType } from '../state/Model';
 
-// ─── Process Colors ───────────────────────────────────────────
 const PROCESS_COLORS: Record<string, string> = {
   washed: 'blue',
   natural: 'yellow',
@@ -22,8 +22,7 @@ const PROCESS_COLORS: Record<string, string> = {
   anaerobic: 'violet',
 };
 
-// ─── Status Config ────────────────────────────────────────────
-const STATUS_CONFIG: Record<BatchStatus, { label: string; color: string; icon: React.ElementType }> = {
+const STATUS_CONFIG: Record<LotStatus, { label: string; color: string; icon: React.ElementType }> = {
   active: { label: 'Active', color: 'green', icon: IconCircleCheck },
   completed: { label: 'Completed', color: 'gray', icon: IconCircleCheck },
   paused: { label: 'Paused', color: 'yellow', icon: IconPlayerPause },
@@ -33,37 +32,34 @@ const STATUS_CONFIG: Record<BatchStatus, { label: string; color: string; icon: R
 export function BatchListPage() {
   const state = useStore();
   const navigate = useNavigate();
-  const [statusFilter, setStatusFilter] = useState<BatchStatus | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<LotStatus | 'all'>('all');
   const [processFilter, setProcessFilter] = useState<ProcessType | 'all'>('all');
-  const [newBatchOpened, setNewBatchOpened] = useState(false);
+  const [newLotOpened, setNewLotOpened] = useState(false);
 
-  // Filter batches
-  const filtered = state.batches.filter(b => {
-    if (statusFilter !== 'all' && b.status !== statusFilter) return false;
-    if (processFilter !== 'all' && b.processType !== processFilter) return false;
+  const filtered = state.lots.filter(l => {
+    if (statusFilter !== 'all' && l.status !== statusFilter) return false;
+    if (processFilter !== 'all' && l.processType !== processFilter) return false;
     return true;
   });
 
-  // Status counts
   const statusCounts: Record<string, number> = {
-    all: state.batches.length,
-    active: state.batches.filter(b => b.status === 'active').length,
-    completed: state.batches.filter(b => b.status === 'completed').length,
-    paused: state.batches.filter(b => b.status === 'paused').length,
-    failed: state.batches.filter(b => b.status === 'failed').length,
+    all: state.lots.length,
+    active: state.lots.filter(l => l.status === 'active').length,
+    completed: state.lots.filter(l => l.status === 'completed').length,
+    paused: state.lots.filter(l => l.status === 'paused').length,
+    failed: state.lots.filter(l => l.status === 'failed').length,
   };
 
   return (
     <Box p="xl" maw={1000} mx="auto">
       <Stack gap="lg">
-        {/* Header */}
         <Group justify="space-between">
           <Box>
             <Text size="xl" fw={800}>
-              Monitor Zones
+              Monitor Lots
             </Text>
             <Text size="xs" c="dimmed" ff="'Space Mono', monospace" mt={2}>
-              {state.batches.length} total zones
+              {state.lots.length} total lots
             </Text>
           </Box>
           <Badge
@@ -72,13 +68,12 @@ export function BatchListPage() {
             bg="forest-green.6"
             leftSection={<IconPlus size={14} />}
             style={{ cursor: 'pointer' }}
-            onClick={() => setNewBatchOpened(true)}
+            onClick={() => setNewLotOpened(true)}
           >
-            New Zone
+            New Lot
           </Badge>
         </Group>
 
-        {/* Status Filter */}
         <Group gap={4} bg="warm-ivory.2" p={4} style={{ borderRadius: 'var(--mantine-radius-md)', width: 'fit-content' }}>
           {(['all', 'active', 'completed', 'paused', 'failed'] as const).map(s => (
             <Box
@@ -105,7 +100,6 @@ export function BatchListPage() {
           ))}
         </Group>
 
-        {/* Process Filter */}
         <Group gap="xs">
           <Text size="xs" c="dimmed" ff="'Space Mono', monospace">Process:</Text>
           {(['all', 'washed', 'natural', 'honey', 'anaerobic'] as const).map(p => (
@@ -132,8 +126,7 @@ export function BatchListPage() {
           ))}
         </Group>
 
-        {/* Batch List */}
-        {state.loading && state.batches.length === 0 ? (
+        {state.loading && state.lots.length === 0 ? (
           <Stack gap="xs">
             {Array.from({ length: 4 }).map((_, i) => (
               <Skeleton key={i} height={96} radius="md" />
@@ -144,27 +137,27 @@ export function BatchListPage() {
             <Center>
               <Stack align="center">
                 <IconRadar2 size={40} color="var(--mantine-color-dimmed)" opacity={0.4} />
-                <Text size="sm" c="dimmed">No zones found</Text>
+                <Text size="sm" c="dimmed">No lots found</Text>
                 <Badge
                   variant="outline"
                   color="forest-green"
                   style={{ cursor: 'pointer' }}
-                  onClick={() => setNewBatchOpened(true)}
+                  onClick={() => setNewLotOpened(true)}
                 >
-                  Create your first zone
+                  Create your first lot
                 </Badge>
               </Stack>
             </Center>
           </Card>
         ) : (
           <Stack gap="xs">
-            {filtered.map(batch => {
-              const statusConf = STATUS_CONFIG[batch.status];
+            {filtered.map(lot => {
+              const statusConf = STATUS_CONFIG[lot.status];
               const StatusIcon = statusConf.icon;
 
               return (
                 <Card
-                  key={batch.id}
+                  key={lot.id}
                   withBorder
                   padding="md"
                   style={{ cursor: 'pointer', transition: 'all 0.15s ease' }}
@@ -176,22 +169,22 @@ export function BatchListPage() {
                     e.currentTarget.style.boxShadow = '';
                     e.currentTarget.style.borderColor = '';
                   }}
-                  onClick={() => navigate(`/zones/${batch.id}`)}
+                  onClick={() => navigate(`/zones/${lot.id}`)}
                 >
                   <Group justify="space-between" align="flex-start" wrap="nowrap">
                     <Box style={{ flex: 1, minWidth: 0 }}>
                       <Group gap="xs" mb={6}>
                         <Box
                           w={10} h={10}
-                          bg={PROCESS_COLORS[batch.processType] ?? 'gray'}
+                          bg={PROCESS_COLORS[lot.processType] ?? 'gray'}
                           style={{ borderRadius: '50%', flexShrink: 0 }}
                         />
-                        <Text size="sm" fw={600} truncate>{batch.name}</Text>
-                        {batch.coffeeVariety && (
-                          <Text size="xs" c="dimmed">— {batch.coffeeVariety}</Text>
+                        <Text size="sm" fw={600} truncate>{lot.name}</Text>
+                        {lot.coffeeVariety && (
+                          <Text size="xs" c="dimmed">— {lot.coffeeVariety}</Text>
                         )}
                         <Badge size="xs" variant="outline" tt="capitalize" ff="'Space Mono', monospace" ml="auto">
-                          {batch.processType}
+                          {lot.processType}
                         </Badge>
                       </Group>
                       <Group gap="md">
@@ -202,12 +195,12 @@ export function BatchListPage() {
                         <Group gap={4}>
                           <IconClock size={12} color="var(--mantine-color-dimmed)" />
                           <Text size="xs" c="dimmed" ff="'Space Mono', monospace">
-                            {new Date(batch.startedAt).toLocaleDateString()}
+                            {new Date(lot.startedAt).toLocaleDateString()}
                           </Text>
                         </Group>
-                        {batch.processingStage && (
+                        {lot.processingStage && (
                           <Badge size="xs" variant="light" tt="capitalize">
-                            {batch.processingStage.replace(/_/g, ' ')}
+                            {lot.processingStage.replace(/_/g, ' ')}
                           </Badge>
                         )}
                       </Group>
@@ -217,30 +210,30 @@ export function BatchListPage() {
                       <Box ta="right">
                         <Text fz={9} c="dimmed" ff="'Space Mono', monospace">pH</Text>
                         <Text size="sm" fw={700} ff="'Space Mono', monospace">
-                          {batch.latestPh?.toFixed(2) ?? '—'}
+                          {lot.latestPh?.toFixed(2) ?? '—'}
                         </Text>
                       </Box>
                       <Box ta="right">
                         <Text fz={9} c="dimmed" ff="'Space Mono', monospace">°C</Text>
                         <Text size="sm" fw={700} ff="'Space Mono', monospace">
-                          {batch.latestTemp?.toFixed(1) ?? '—'}
+                          {lot.latestTemp?.toFixed(1) ?? '—'}
                         </Text>
                       </Box>
-                      {batch.badLossKg != null && batch.badLossKg > 0 ? (
-                          <Box ta="right" miw={50}>
-                            <Text fz={9} c="red.6" ff="'Space Mono', monospace">bad loss</Text>
-                            <Text size="sm" fw={800} c="red.6" ff="'Space Mono', monospace">
-                              {batch.badLossKg.toFixed(1)} kg
-                            </Text>
-                          </Box>
-                        ) : batch.latestWeight != null && batch.initialWeightKg != null && batch.latestWeight > 0 ? (
-                          <Box ta="right" miw={50}>
-                            <Text fz={9} c="forest-green.6" ff="'Space Mono', monospace">on track</Text>
-                            <Text size="sm" fw={600} c="dimmed" ff="'Space Mono', monospace">
-                              {batch.latestWeight.toFixed(1)} kg
-                            </Text>
-                          </Box>
-                        ) : null}
+                      {lot.badLossKg != null && lot.badLossKg > 0 ? (
+                        <Box ta="right" miw={50}>
+                          <Text fz={9} c="red.6" ff="'Space Mono', monospace">bad loss</Text>
+                          <Text size="sm" fw={800} c="red.6" ff="'Space Mono', monospace">
+                            {lot.badLossKg.toFixed(1)} kg
+                          </Text>
+                        </Box>
+                      ) : lot.latestWeight != null && lot.initialWeightKg != null && lot.latestWeight > 0 ? (
+                        <Box ta="right" miw={50}>
+                          <Text fz={9} c="forest-green.6" ff="'Space Mono', monospace">on track</Text>
+                          <Text size="sm" fw={600} c="dimmed" ff="'Space Mono', monospace">
+                            {lot.latestWeight.toFixed(1)} kg
+                          </Text>
+                        </Box>
+                      ) : null}
                     </Group>
                   </Group>
                 </Card>
@@ -250,10 +243,10 @@ export function BatchListPage() {
         )}
       </Stack>
 
-      <NewBatchModal
-        opened={newBatchOpened || state.demo.openNewBatch}
-        onClose={() => { if (!state.demo.active) setNewBatchOpened(false); }}
-        onCreated={(batchId) => navigate(`/zones/${batchId}`)}
+      <LotCreationWizard
+        opened={newLotOpened || state.demo.openNewBatch}
+        onClose={() => { if (!state.demo.active) setNewLotOpened(false); }}
+        onCreated={(lotId) => navigate(`/zones/${lotId}`)}
       />
     </Box>
   );

@@ -191,7 +191,7 @@ export function LossDashboard() {
   const state = useStore();
   const navigate = useNavigate();
   const lossSummary = state.lossSummary;
-  const activeBatches = state.batches.filter(b => b.status === 'active');
+  const activeBatches = state.lots.filter((b: any) => b.status === 'active');
 
   const roiO = lossSummary?.roi;
 
@@ -265,7 +265,7 @@ export function LossDashboard() {
                 </Text>
               </Group>
 
-              {state.loading && state.batches.length === 0 ? (
+              {state.loading && state.lots.length === 0 ? (
                 <Stack gap="xs">
                   {Array.from({ length: 3 }).map((_, i) => (
                     <Skeleton key={i} height={100} radius="md" />

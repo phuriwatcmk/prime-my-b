@@ -135,6 +135,7 @@ func main() {
 		se.Router.GET("/api/custom/loss/stages", handleLossStages(app))
 		se.Router.GET("/api/custom/loss/events", handleLossEvents(app))
 		se.Router.POST("/api/custom/loss/events", handleCreateLossEvent(app))
+		se.Router.POST("/api/custom/lots/advance-stage", handleAdvanceStage(app))
 
 		return se.Next()
 	})
@@ -788,6 +789,94 @@ func handleCreateLossEvent(app *pocketbase.PocketBase) func(e *core.RequestEvent
 			"id":      record.Id,
 			"created": record.GetString("created"),
 		})
+	}
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Process Tracker — Stage Advancement
+// ═══════════════════════════════════════════════════════════════
+
+// POST /api/custom/lots/advance-stage
+// Atomically advances a lot to the next processing stage, records the weight,
+// computes good/bad loss, and updates aggregate loss fields.
+func handleAdvanceStage(app *pocketbase.PocketBase) func(e *core.RequestEvent) error {
+	return func(e *core.RequestEvent) error {
+		type advanceRequest struct {
+			LotID     string  `json:"lotId"`
+			FromStage string  `json:"fromStage"`
+			ToStage   string  `json:"toStage"`
+			WeightKg  float64 `json:"weightKg"`
+		}
+
+		var req advanceRequest
+		if err := e.BindBody(&req); err != nil {
+			return e.JSON(400, map[string]string{"error": "invalid request body"})
+		}
+
+		if req.LotID == "" || req.WeightKg <= 0 {
+			return e.JSON(400, map[string]string{"error": "lotId and positive weightKg required"})
+		}
+
+		batchColl, err := app.FindCollectionByNameOrId("batches")
+		if err != nil {
+			return e.JSON(500, map[string]string{"error": "batches collection not found"})
+		}
+
+		lot, err := app.FindRecordById(batchColl, req.LotID)
+		if err != nil {
+			return e.JSON(404, map[string]string{"error": "lot not found"})
+		}
+
+		initialWeight := lot.GetFloat("initialWeightKg")
+		processType := lot.GetString("processType")
+		pricePerKg := lot.GetFloat("pricePerKg")
+
+		// Compute expected weight at this stage
+		expectedKg := initialWeight * expectedRetention(req.FromStage, processType)
+
+		// Classify loss
+		var goodLossKg, badLossKg float64
+		if req.WeightKg < expectedKg {
+			totalLoss := expectedKg - req.WeightKg
+			acceptableDeviation := expectedKg * 0.05
+			badLossKg = totalLoss - acceptableDeviation
+			if badLossKg < 0 {
+				badLossKg = 0
+			}
+			goodLossKg = totalLoss - badLossKg
+		}
+
+		// Update lot fields
+		lot.Set("processingStage", req.ToStage)
+		lot.Set("latestWeight", req.WeightKg)
+		lot.Set("stageStartedAt", time.Now().UTC().Format(time.RFC3339))
+
+		// Accumulate loss
+		prevGood := lot.GetFloat("goodLossKg")
+		prevBad := lot.GetFloat("badLossKg")
+		lot.Set("goodLossKg", prevGood+goodLossKg)
+		lot.Set("badLossKg", prevBad+badLossKg)
+
+		// Value at risk estimate (green bean yield ≈ 15% of cherry weight)
+		if pricePerKg > 0 && badLossKg > 0 {
+			lot.Set("lossValueEstimate", (prevBad+badLossKg)*pricePerKg*0.15)
+		}
+
+		if err := app.Save(lot); err != nil {
+			return e.JSON(500, map[string]string{"error": err.Error()})
+		}
+
+		result := map[string]interface{}{
+			"lotId":       req.LotID,
+			"fromStage":   req.FromStage,
+			"toStage":     req.ToStage,
+			"weightKg":    req.WeightKg,
+			"expectedKg":  expectedKg,
+			"goodLossKg":  goodLossKg,
+			"badLossKg":   badLossKg,
+		}
+
+		return e.JSON(200, result)
 	}
 }
 

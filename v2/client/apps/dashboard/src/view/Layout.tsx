@@ -8,7 +8,7 @@ import {
 } from '@mantine/core';
 import {
   IconShieldCheck, IconBell, IconMenu2, IconX, IconGauge,
-  IconReport, IconCoin, IconRadar2,
+  IconReport, IconCoin,
 } from '@tabler/icons-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useStore, dispatch } from '../state/store';
@@ -17,8 +17,7 @@ import { createEffects, type Effects } from '../effects';
 const effects: Effects = createEffects(dispatch as any);
 
 const NAV_ITEMS = [
-  { href: '/', label: 'Loss Dashboard', icon: IconShieldCheck },
-  { href: '/zones', label: 'Monitor Zones', icon: IconRadar2 },
+  { href: '/', label: 'Process Tracker', icon: IconShieldCheck },
   { href: '/alerts', label: 'Alerts', icon: IconBell },
   { href: '/events', label: 'Loss Events', icon: IconReport },
   { href: '/financials', label: 'Financials', icon: IconCoin },

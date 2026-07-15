@@ -1,10 +1,10 @@
 // ─── Dashboard App — Model (State) ────────────────────────────
-// Loss Reduction Monitor — primary focus on weight loss & defect alerts.
+// Loss Reduction Monitor — lot process tracker with weight loss & defect alerts.
 
 import type { SensorRecord, SensorReading, AlertRecord } from '@prime-my-brain/store';
 
 // ─── Core Enums ───────────────────────────────────────────────
-export type BatchStatus = 'active' | 'completed' | 'paused' | 'failed';
+export type LotStatus = 'active' | 'completed' | 'paused' | 'failed';
 export type ProcessType = 'washed' | 'natural' | 'honey' | 'anaerobic';
 export type AlertSeverity = 'critical' | 'high' | 'medium' | 'low';
 
@@ -12,6 +12,29 @@ export type AlertSeverity = 'critical' | 'high' | 'medium' | 'low';
 export type ProcessingStage =
   | 'cherry_reception' | 'depulping' | 'fermentation'
   | 'washing' | 'drying' | 'stabilization' | 'hulling' | 'storage';
+
+export const ALL_STAGES: ProcessingStage[] = [
+  'cherry_reception', 'depulping', 'fermentation',
+  'washing', 'drying', 'stabilization', 'hulling', 'storage',
+];
+
+export const STAGE_LABELS: Record<ProcessingStage, string> = {
+  cherry_reception: 'Cherry Reception',
+  depulping: 'Depulping',
+  fermentation: 'Fermentation',
+  washing: 'Washing',
+  drying: 'Drying',
+  stabilization: 'Stabilization',
+  hulling: 'Hulling',
+  storage: 'Storage',
+};
+
+export const DEFAULT_ENABLED_STAGES: Record<ProcessType, ProcessingStage[]> = {
+  washed: ALL_STAGES,
+  anaerobic: ALL_STAGES,
+  natural: ['cherry_reception', 'drying', 'stabilization', 'hulling', 'storage'],
+  honey: ['cherry_reception', 'depulping', 'drying', 'stabilization', 'hulling', 'storage'],
+};
 
 export type MonitoringPhase = 1 | 2 | 3;
 export type AlertTier = 'green' | 'yellow' | 'red';
@@ -21,20 +44,42 @@ export type LossCategory =
   | 're_wetting' | 'insect' | 'OTA_risk' | 'cherry_souring'
   | 'physical_damage' | 'other';
 
+export const LOSS_CATEGORY_LABELS: Record<LossCategory, string> = {
+  mold: 'Mold Growth',
+  over_ferment: 'Over-Fermentation',
+  under_dry: 'Under-Drying',
+  case_hardening: 'Case Hardening',
+  re_wetting: 'Re-Wetting',
+  insect: 'Insect Damage',
+  OTA_risk: 'OTA Risk',
+  cherry_souring: 'Cherry Souring',
+  physical_damage: 'Physical Damage',
+  other: 'Other',
+};
+
 export interface ResponseProtocol {
   alertTier: AlertTier;
   action: string;
   urgency: 'monitor' | 'act_soon' | 'act_now';
 }
 
-export interface BatchRecord {
+// ─── Rework tracking ──────────────────────────────────────────
+export interface ReworkEntry {
+  fromStage: ProcessingStage;
+  toStage: ProcessingStage;
+  reason: string;
+  timestamp: string;
+}
+
+export interface LotRecord {
   id: string;
   name: string;
   coffeeVariety?: string;
   processType: ProcessType;
-  status: BatchStatus;
+  status: LotStatus;
   processingStage: ProcessingStage;
-  currentStage?: string;
+  enabledStages?: ProcessingStage[];
+  harvestDate?: string;
   latestPh?: number;
   latestTemp?: number;
   latestWeight?: number;
@@ -58,17 +103,54 @@ export interface BatchRecord {
   lossValueEstimate?: number;
   humidityPercent?: number;
   rainDetected?: boolean;
+  // ── Stage progression ──
+  currentStage?: string;
+  stageStartedAt?: string;
+  reworkHistory?: ReworkEntry[];
 }
+
+// ─── Backward-compat aliases (remove after full migration) ────
+/** @deprecated Use LotRecord */
+export type BatchRecord = LotRecord;
+/** @deprecated Use LotStatus */
+export type BatchStatus = LotStatus;
+
+// ─── Lot Creation Wizard ──────────────────────────────────────
+export interface LotCreationForm {
+  step: number;
+  // Step 1 — Identity
+  name: string;
+  coffeeVariety: string;
+  harvestDate: string;
+  // Step 2 — Process
+  processType: ProcessType;
+  enabledStages: ProcessingStage[];
+  initialWeightKg: number | '';
+  pricePerKg: number | '';
+  // Step 3 — Monitoring
+  monitoringPhases: MonitoringPhase;
+}
+
+export const INITIAL_LOT_FORM: LotCreationForm = {
+  step: 0,
+  name: '',
+  coffeeVariety: '',
+  harvestDate: new Date().toISOString().split('T')[0],
+  processType: 'washed',
+  enabledStages: [...DEFAULT_ENABLED_STAGES.washed],
+  initialWeightKg: '',
+  pricePerKg: '',
+  monitoringPhases: 1,
+};
 
 export type FermentationPhase = 'phase1' | 'phase2' | 'phase3' | 'phase4' | 'complete';
 
 export interface TriggeredRule {
-  id: string;         // e.g. "W-01"
+  id: string;
   status: 'pass' | 'warn' | 'critical';
   message: string;
 }
 
-// Feature 3 — Process Optimizer
 export interface ProcessRecommendation {
   type: 'variety_process' | 'flavor_ph' | 'temp_duration' | 'seasonal';
   level: 'ideal' | 'acceptable' | 'caution';
@@ -76,7 +158,6 @@ export interface ProcessRecommendation {
   detail?: string;
 }
 
-// Feature 4 — Quality Predictor
 export interface SimilarBatch {
   batchId: string;
   batchName: string;
@@ -84,12 +165,11 @@ export interface SimilarBatch {
   processType: ProcessType;
   actualCuppingScore?: number;
   predictedScore?: number;
-  similarityScore: number;        // 0–100
+  similarityScore: number;
   fermentationHours?: number;
   stopPh?: number;
 }
 
-// Feature 5 — Recipe
 export interface Recipe {
   id: string;
   variety: string;
@@ -107,12 +187,10 @@ export interface Recipe {
   updated: string;
 }
 
-// Mock RAG — a retrieved + grounded reference for a (new or analyzed) batch.
-// Shape is stable across mock → real RAG; only its producer changes.
 export interface RetrievedReference {
   recipeId?: string;
   query: { variety: string; processType: ProcessType; flavorProfile?: string };
-  summary: string;                       // template-generated, citations inline
+  summary: string;
   suggestedParams: {
     targetPh?: number;
     fermentationHours?: number;
@@ -123,8 +201,6 @@ export interface RetrievedReference {
   confidence: 'low' | 'medium' | 'high';
 }
 
-// Pitch Demo — in-app auto-play (read-only, never writes the DB).
-// The controller drives this; views render from it.
 export interface DemoState {
   active: boolean;
   step: number;
@@ -158,16 +234,13 @@ export interface BatchAnalysis {
   estimatedHoursRemaining?: number;
   recommendation: string;
   createdAt: string;
-  // Extended analysis fields
   fermentationPhase?: FermentationPhase;
-  phRateOfChange?: number;        // ΔpH/h (negative = dropping)
-  tempAdjustedEta?: number;       // Arrhenius-corrected ETA in hours
-  triggeredRules?: TriggeredRule[] | string;          // JSON string from PocketBase
-  phasePh?: { min: number; max: number } | string;   // JSON string from PocketBase
+  phRateOfChange?: number;
+  tempAdjustedEta?: number;
+  triggeredRules?: TriggeredRule[] | string;
+  phasePh?: { min: number; max: number } | string;
   varietyFloor?: number;
-  // Feature 3
   processRecommendations?: ProcessRecommendation[] | string;
-  // Feature 4
   similarBatches?: SimilarBatch[] | string;
 }
 
@@ -240,52 +313,45 @@ export interface LossSummary {
 
 // ─── App State ────────────────────────────────────────────────
 export interface AppState {
-  // Batch data
-  batches: BatchRecord[];
-  selectedBatchId: string | null;
+  lots: LotRecord[];
+  selectedLotId: string | null;
   batchAnalysis: BatchAnalysis | null;
   analysisHistory: AnalysisHistoryEntry[];
-  // Feature 5 — Recipes (secondary)
   recipes: Recipe[];
-  // Mock RAG — retrieved reference
   retrievedReference: RetrievedReference | null;
-  // Pitch Demo
   demo: DemoState;
 
-  // Sensor data
   sensors: SensorRecord[];
   readings: SensorReading[];
   alerts: AlertRecord[];
 
-  // Dashboard summary
   summary: DashboardSummary | null;
 
-  // ── Loss Reduction ──
   lossSummary: LossSummary | null;
   lossEvents: LossEvent[];
   selectedStage: ProcessingStage | null;
   stageBreakdowns: StageLossBreakdown[];
   categoryBreakdowns: CategoryLossBreakdown[];
 
-  // Filters
-  batchStatusFilter: BatchStatus | 'all';
-  batchProcessFilter: ProcessType | 'all';
+  lotStatusFilter: LotStatus | 'all';
+  lotProcessFilter: ProcessType | 'all';
   alertSeverityFilter: AlertSeverity | 'all';
   alertTierFilter: AlertTier | 'all';
   showAcknowledgedAlerts: boolean;
 
-  // Loading & errors
+  // ── Lot creation wizard ──
+  lotCreationForm: LotCreationForm;
+
   loading: boolean;
   error: string | null;
 
-  // Pagination
   currentPage: number;
   totalRecords: number;
 }
 
 export const initialAppState: AppState = {
-  batches: [],
-  selectedBatchId: null,
+  lots: [],
+  selectedLotId: null,
   batchAnalysis: null,
   analysisHistory: [],
   recipes: [],
@@ -300,13 +366,18 @@ export const initialAppState: AppState = {
   selectedStage: null,
   stageBreakdowns: [],
   categoryBreakdowns: [],
-  batchStatusFilter: 'all',
-  batchProcessFilter: 'all',
+  lotStatusFilter: 'all',
+  lotProcessFilter: 'all',
   alertSeverityFilter: 'all',
   alertTierFilter: 'all',
   showAcknowledgedAlerts: false,
+  lotCreationForm: { ...INITIAL_LOT_FORM },
   loading: false,
   error: null,
   currentPage: 1,
   totalRecords: 0,
 };
+
+// ─── Backward-compat for existing code ────────────────────────
+// Keep old field names working via aliases on AppState
+export const INITIAL_BATCHES: LotRecord[] = [];

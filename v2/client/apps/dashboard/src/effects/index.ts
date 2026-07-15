@@ -5,10 +5,11 @@
 import { pb } from '../lib/pb';
 import type { AppAction } from '../state/Actions';
 import type {
-  BatchRecord, BatchAnalysis, AnalysisHistoryEntry, DashboardSummary, ProcessType,
+  LotRecord, BatchAnalysis, AnalysisHistoryEntry, DashboardSummary, ProcessType,
   FermentationPhase, TriggeredRule, ProcessRecommendation, SimilarBatch, Recipe,
-  LossSummary, LossEvent, ProcessingStage,
+  LossSummary, LossEvent, ProcessingStage, MonitoringPhase,
 } from '../state/Model';
+import { DEFAULT_ENABLED_STAGES, ALL_STAGES } from '../state/Model';
 import type { AlertRecord } from '@prime-my-brain/store';
 import { notifications } from '@mantine/notifications';
 import { buildRetrievedReference, type RetrievalQuery } from './recipeRetrieval';
@@ -298,7 +299,7 @@ function computeProcessOptimizer(opts: {
 
 function computeSimilarityScore(
   target: { variety: string; process: ProcessType; elapsedHours: number; finalPh: number },
-  candidate: BatchRecord,
+  candidate: LotRecord,
 ): number {
   let score = 0;
 
@@ -328,17 +329,17 @@ function computeSimilarityScore(
 // Helpers
 // ═══════════════════════════════════════════════════════════════
 
-function computeSummary(batches: BatchRecord[], alerts: AlertRecord[]): DashboardSummary {
-  const activeBatches = batches.filter(b => b.status === 'active').length;
-  const completedBatches = batches.filter(b => b.status === 'completed').length;
+function computeSummary(lots: LotRecord[], alerts: AlertRecord[]): DashboardSummary {
+  const activeBatches = lots.filter(b => b.status === 'active').length;
+  const completedBatches = lots.filter(b => b.status === 'completed').length;
   const unacknowledgedAlerts = alerts.filter(a => !a.resolved).length;
-  const scored = batches.filter(b => b.predictedScore != null);
+  const scored = lots.filter(b => b.predictedScore != null);
   const avgPredictedScore = scored.length > 0
     ? scored.reduce((sum, b) => sum + (b.predictedScore ?? 0), 0) / scored.length
     : undefined;
 
   const processMap = new Map<ProcessType, number>();
-  batches.forEach(b => {
+  lots.forEach(b => {
     processMap.set(b.processType, (processMap.get(b.processType) ?? 0) + 1);
   });
   const processByType = Array.from(processMap.entries()).map(([processType, count]) => ({ processType, count }));
@@ -371,7 +372,6 @@ export function createEffects(dispatch: (action: AppAction) => void) {
     // ── Fetch dashboard summary (uses custom API + fallback) ──
     fetchSummary: async (): Promise<void> => {
       try {
-        // Try custom server endpoint first
         const resp = await fetch(`${pb.baseURL}/api/custom/dashboard/summary`);
         if (resp.ok) {
           const summary = await resp.json() as DashboardSummary;
@@ -382,115 +382,201 @@ export function createEffects(dispatch: (action: AppAction) => void) {
         // fallback to client-side computation below
       }
 
-      // Fallback: compute from local PB data
       try {
-        const [batches, alerts] = await Promise.all([
-          pb.collection('batches').getFullList({ sort: '-startedAt' }) as unknown as Promise<BatchRecord[]>,
+        const [lots, alerts] = await Promise.all([
+          pb.collection('batches').getFullList({ sort: '-startedAt' }) as unknown as Promise<LotRecord[]>,
           pb.collection('alerts').getFullList({ sort: '-created' }) as unknown as Promise<AlertRecord[]>,
         ]);
-        const summary = computeSummary(batches, alerts);
+        const summary = computeSummary(lots, alerts);
         dispatch({ type: 'summary/FETCH_SUCCESS', payload: { summary } });
-        dispatch({ type: 'batch/FETCH_SUCCESS', payload: { batches } });
+        dispatch({ type: 'lot/FETCH_SUCCESS', payload: { lots } });
         dispatch({ type: 'alert/FETCH_SUCCESS', payload: { alerts } });
       } catch {
         // graceful degradation
       }
     },
 
-    // ── Batch CRUD ──────────────────────────────────────────────
+    // ── Lot CRUD ──────────────────────────────────────────────────
 
-    fetchBatches: async (): Promise<BatchRecord[]> => {
-      dispatch({ type: 'batch/FETCH_START' });
+    fetchLots: async (): Promise<LotRecord[]> => {
+      dispatch({ type: 'lot/FETCH_START' });
       try {
-        const batches = await pb.collection('batches').getFullList({
+        const lots = await pb.collection('batches').getFullList({
           sort: '-startedAt',
-        }) as unknown as BatchRecord[];
-        dispatch({ type: 'batch/FETCH_SUCCESS', payload: { batches } });
-        return batches;
+        }) as unknown as LotRecord[];
+        dispatch({ type: 'lot/FETCH_SUCCESS', payload: { lots } });
+        return lots;
       } catch (_error) {
-        // Mock fallback — 5 sample zones across processing stages
         const now = new Date().toISOString();
-        const mockBatches: BatchRecord[] = [
-          { id: 'z1', name: 'CM80 Lot 1 — Washed', coffeeVariety: 'Chiang Mai 80', processType: 'washed', status: 'active', processingStage: 'fermentation', monitoringPhases: 1, initialWeightKg: 100, pricePerKg: 4.50, latestPh: 4.35, latestTemp: 22.5, latestWeight: 41.0, latestCo2: 30, goodLossKg: 59.0, badLossKg: 0.0, lossValueEstimate: 0, startedAt: new Date(Date.now() - 172800000).toISOString(), created: now, updated: now },
-          { id: 'z2', name: 'Catuai Lot 3 — Natural', coffeeVariety: 'Catuai', processType: 'natural', status: 'active', processingStage: 'drying', monitoringPhases: 1, initialWeightKg: 200, pricePerKg: 5.20, latestTemp: 38.0, latestWeight: 42.0, humidityPercent: 72, goodLossKg: 158.0, badLossKg: 0.0, lossValueEstimate: 0, startedAt: new Date(Date.now() - 172800000).toISOString(), created: now, updated: now },
-          { id: 'z3', name: 'Geisha Lot 7 — Red Honey', coffeeVariety: 'Geisha', processType: 'honey', status: 'active', processingStage: 'drying', monitoringPhases: 1, initialWeightKg: 50, pricePerKg: 15.00, latestTemp: 42.0, latestWeight: 11.5, humidityPercent: 78, rainDetected: true, goodLossKg: 38.5, badLossKg: 1.5, lossValueEstimate: 11.25, startedAt: new Date(Date.now() - 86400000).toISOString(), created: now, updated: now },
-          { id: 'z4', name: 'Typica Lot 2 — Washed', coffeeVariety: 'Typica', processType: 'washed', status: 'completed', processingStage: 'storage', monitoringPhases: 2, initialWeightKg: 150, pricePerKg: 5.00, latestPh: 4.10, latestTemp: 23.0, latestWeight: 22.5, humidityPercent: 52, goodLossKg: 127.5, badLossKg: 0.0, lossValueEstimate: 0, startedAt: new Date(Date.now() - 518400000).toISOString(), endedAt: new Date(Date.now() - 345600000).toISOString(), created: now, updated: now },
-          { id: 'z5', name: 'SL28 Lot 4 — Cherries', coffeeVariety: 'SL28', processType: 'washed', status: 'active', processingStage: 'cherry_reception', monitoringPhases: 1, initialWeightKg: 80, pricePerKg: 4.80, latestTemp: 24.0, latestWeight: 74.0, goodLossKg: 6.0, badLossKg: 0.0, lossValueEstimate: 0, startedAt: new Date(Date.now() - 7200000).toISOString(), created: now, updated: now },
+        const mockLots: LotRecord[] = [
+          { id: 'z1', name: 'CM80 Lot 1 — Washed', coffeeVariety: 'Chiang Mai 80', processType: 'washed', status: 'active', processingStage: 'fermentation', enabledStages: ['cherry_reception','depulping','fermentation','washing','drying','stabilization','hulling','storage'], monitoringPhases: 1, initialWeightKg: 100, pricePerKg: 4.50, latestPh: 4.35, latestTemp: 22.5, latestWeight: 41.0, latestCo2: 30, goodLossKg: 59.0, badLossKg: 0.0, lossValueEstimate: 0, startedAt: new Date(Date.now() - 172800000).toISOString(), created: now, updated: now },
+          { id: 'z2', name: 'Catuai Lot 3 — Natural', coffeeVariety: 'Catuai', processType: 'natural', status: 'active', processingStage: 'drying', enabledStages: ['cherry_reception','drying','stabilization','hulling','storage'], monitoringPhases: 1, initialWeightKg: 200, pricePerKg: 5.20, latestTemp: 38.0, latestWeight: 42.0, humidityPercent: 72, goodLossKg: 158.0, badLossKg: 0.0, lossValueEstimate: 0, startedAt: new Date(Date.now() - 172800000).toISOString(), created: now, updated: now },
+          { id: 'z3', name: 'Geisha Lot 7 — Red Honey', coffeeVariety: 'Geisha', processType: 'honey', status: 'active', processingStage: 'drying', enabledStages: ['cherry_reception','depulping','drying','stabilization','hulling','storage'], monitoringPhases: 1, initialWeightKg: 50, pricePerKg: 15.00, latestTemp: 42.0, latestWeight: 11.5, humidityPercent: 78, rainDetected: true, goodLossKg: 38.5, badLossKg: 1.5, lossValueEstimate: 11.25, startedAt: new Date(Date.now() - 86400000).toISOString(), created: now, updated: now },
+          { id: 'z4', name: 'Typica Lot 2 — Washed', coffeeVariety: 'Typica', processType: 'washed', status: 'completed', processingStage: 'storage', enabledStages: ['cherry_reception','depulping','fermentation','washing','drying','stabilization','hulling','storage'], monitoringPhases: 2, initialWeightKg: 150, pricePerKg: 5.00, latestPh: 4.10, latestTemp: 23.0, latestWeight: 22.5, humidityPercent: 52, goodLossKg: 127.5, badLossKg: 0.0, lossValueEstimate: 0, startedAt: new Date(Date.now() - 518400000).toISOString(), endedAt: new Date(Date.now() - 345600000).toISOString(), created: now, updated: now },
+          { id: 'z5', name: 'SL28 Lot 4 — Cherries', coffeeVariety: 'SL28', processType: 'washed', status: 'active', processingStage: 'cherry_reception', enabledStages: ['cherry_reception','depulping','fermentation','washing','drying','stabilization','hulling','storage'], monitoringPhases: 1, initialWeightKg: 80, pricePerKg: 4.80, latestTemp: 24.0, latestWeight: 74.0, goodLossKg: 6.0, badLossKg: 0.0, lossValueEstimate: 0, startedAt: new Date(Date.now() - 7200000).toISOString(), created: now, updated: now },
         ];
-        dispatch({ type: 'batch/FETCH_SUCCESS', payload: { batches: mockBatches } });
-        return mockBatches;
+        dispatch({ type: 'lot/FETCH_SUCCESS', payload: { lots: mockLots } });
+        return mockLots;
       }
     },
 
-    fetchBatch: async (batchId: string): Promise<BatchRecord | null> => {
+    fetchLot: async (lotId: string): Promise<LotRecord | null> => {
       try {
-        return await pb.collection('batches').getOne(batchId) as unknown as BatchRecord;
+        return await pb.collection('batches').getOne(lotId) as unknown as LotRecord;
       } catch {
         return null;
       }
     },
 
-    createBatch: async (data: {
+    createLot: async (data: {
       name: string;
       coffeeVariety?: string;
       processType: 'washed' | 'natural' | 'honey' | 'anaerobic';
+      enabledStages: ProcessingStage[];
+      initialWeightKg?: number;
+      pricePerKg?: number;
+      monitoringPhases?: MonitoringPhase;
+      harvestDate?: string;
       targetFlavorProfile?: string;
       ambientTemp?: number;
       notes?: string;
-    }): Promise<BatchRecord | null> => {
+    }): Promise<LotRecord | null> => {
       try {
-        const batch = await pb.collection('batches').create({
-          ...data,
+        const lot = await pb.collection('batches').create({
+          name: data.name,
+          coffeeVariety: data.coffeeVariety ?? '',
+          processType: data.processType,
           status: 'active',
+          processingStage: data.enabledStages[0] ?? 'cherry_reception',
+          monitoringPhases: data.monitoringPhases ?? 1,
+          initialWeightKg: data.initialWeightKg ?? 0,
+          pricePerKg: data.pricePerKg ?? 0,
+          harvestDate: data.harvestDate ?? '',
+          targetFlavorProfile: data.targetFlavorProfile ?? '',
+          ambientTemp: data.ambientTemp ?? null,
+          notes: data.notes ?? '',
           startedAt: new Date().toISOString(),
           latestPh: null,
           latestTemp: null,
           latestWeight: null,
           latestCo2: null,
-        }) as unknown as BatchRecord;
+        }) as unknown as LotRecord;
 
-        notifySuccess('Batch created', `${data.name} is now active.`);
+        notifySuccess('Lot created', `${data.name} is now active.`);
 
-        // Refresh data
-        await fx.fetchBatches();
+        await fx.fetchLots();
         await fx.fetchSummary();
-        return batch;
+        return lot;
       } catch (error) {
-        notifyError('Failed to create batch');
-        dispatch({ type: 'batch/FETCH_ERROR', payload: { error: (error as Error).message } });
+        notifyError('Failed to create lot');
+        dispatch({ type: 'lot/FETCH_ERROR', payload: { error: (error as Error).message } });
         return null;
       }
     },
 
-    updateBatch: async (
-      batchId: string,
-      data: Pick<Partial<BatchRecord>, 'name' | 'notes' | 'coffeeVariety' | 'targetFlavorProfile' | 'ambientTemp'>,
-    ): Promise<BatchRecord | null> => {
+    updateLot: async (
+      lotId: string,
+      data: Pick<Partial<LotRecord>, 'name' | 'notes' | 'coffeeVariety' | 'targetFlavorProfile' | 'ambientTemp' | 'monitoringPhases' | 'initialWeightKg' | 'pricePerKg'>,
+    ): Promise<LotRecord | null> => {
       try {
-        const batch = await pb.collection('batches').update(batchId, data) as unknown as BatchRecord;
-        dispatch({ type: 'batch/UPDATE_SUCCESS', payload: { batch } });
-        notifySuccess('Batch updated');
-        await fx.fetchBatches();
+        const lot = await pb.collection('batches').update(lotId, data) as unknown as LotRecord;
+        dispatch({ type: 'lot/UPDATE_SUCCESS', payload: { lot } });
+        notifySuccess('Lot updated');
+        await fx.fetchLots();
         await fx.fetchSummary();
-        return batch;
+        return lot;
       } catch (error) {
-        notifyError('Failed to update batch');
-        dispatch({ type: 'batch/FETCH_ERROR', payload: { error: (error as Error).message } });
+        notifyError('Failed to update lot');
+        dispatch({ type: 'lot/FETCH_ERROR', payload: { error: (error as Error).message } });
         return null;
       }
     },
 
-    completeBatch: async (batchId: string): Promise<void> => {
+    advanceLotStage: async (
+      lotId: string,
+      fromStage: ProcessingStage,
+      toStage: ProcessingStage,
+      weightKg: number,
+    ): Promise<void> => {
       try {
-        await pb.collection('batches').update(batchId, {
+        await pb.collection('batches').update(lotId, {
+          processingStage: toStage,
+          latestWeight: weightKg,
+          stageStartedAt: new Date().toISOString(),
+        });
+        dispatch({
+          type: 'lot/ADVANCE_STAGE',
+          payload: { lotId, fromStage, toStage, weightKg },
+        });
+
+        // Compute loss for the completed stage
+        const lot = await fx.fetchLot(lotId);
+        if (lot && lot.initialWeightKg && lot.initialWeightKg > 0) {
+          const expected = expectedWeightAtStage(lot.initialWeightKg, fromStage, lot.processType);
+          const { goodLossKg, badLossKg } = classifyLoss(weightKg, expected);
+          if (goodLossKg > 0 || badLossKg > 0) {
+            await pb.collection('batches').update(lotId, {
+              goodLossKg: (lot.goodLossKg ?? 0) + goodLossKg,
+              badLossKg: (lot.badLossKg ?? 0) + badLossKg,
+              lossValueEstimate: lot.pricePerKg ? (lot.badLossKg ?? 0) + badLossKg * (lot.pricePerKg * 0.15) : 0,
+            });
+          }
+        }
+
+        notifySuccess('Stage completed', `Advanced to ${toStage.replace(/_/g, ' ')}.`);
+        await fx.fetchLots();
+        await fx.fetchAlerts();
+        await fx.fetchSummary();
+        await fx.fetchLossSummary();
+      } catch (error) {
+        notifyError('Failed to advance stage');
+      }
+    },
+
+    reworkLot: async (
+      lotId: string,
+      fromStage: ProcessingStage,
+      toStage: ProcessingStage,
+      reason: string,
+    ): Promise<void> => {
+      try {
+        await pb.collection('batches').update(lotId, {
+          processingStage: toStage,
+          stageStartedAt: new Date().toISOString(),
+        });
+        dispatch({
+          type: 'lot/REWORK',
+          payload: { lotId, fromStage, toStage, reason },
+        });
+
+        await fx.recordLossEvent({
+          batchId: lotId,
+          stage: fromStage,
+          category: 'other',
+          weightKg: 0,
+          value: 0,
+          notes: `Rework: ${fromStage} → ${toStage}. Reason: ${reason}`,
+        });
+
+        notifySuccess('Lot reworked', `Moved back to ${toStage.replace(/_/g, ' ')}.`);
+        await fx.fetchLots();
+        await fx.fetchSummary();
+      } catch (error) {
+        notifyError('Failed to rework lot');
+      }
+    },
+
+    completeLot: async (lotId: string): Promise<void> => {
+      try {
+        await pb.collection('batches').update(lotId, {
           status: 'completed',
           endedAt: new Date().toISOString(),
         });
-        notifySuccess('Batch completed');
-        await fx.fetchBatches();
+        notifySuccess('Lot completed');
+        await fx.fetchLots();
         await fx.fetchSummary();
       } catch (error) {
-        notifyError('Failed to complete batch');
+        notifyError('Failed to complete lot');
       }
     },
 
@@ -542,7 +628,7 @@ export function createEffects(dispatch: (action: AppAction) => void) {
 
         // Refresh readings + batch (server hook updates latest* fields)
         await fx.fetchReadings(batchId);
-        await fx.fetchBatches();
+        await fx.fetchLots();
         await fx.fetchAlerts();
         await fx.fetchSummary();
         await fx.fetchLossSummary();
@@ -655,7 +741,7 @@ export function createEffects(dispatch: (action: AppAction) => void) {
       try {
         await fx.archiveAnalysis(batchId);
 
-        const batch = await fx.fetchBatch(batchId);
+        const batch = await fx.fetchLot(batchId);
         if (!batch) return null;
 
         // Fetch recent readings to compute ΔpH/h
@@ -761,7 +847,7 @@ export function createEffects(dispatch: (action: AppAction) => void) {
         const allBatches = await pb.collection('batches').getFullList({
           filter: `status="completed" && id != "${batchId}"`,
           sort: '-endedAt',
-        }) as unknown as BatchRecord[];
+        }) as unknown as LotRecord[];
 
         const similarBatches: SimilarBatch[] = allBatches
           .map(b => ({
@@ -806,7 +892,7 @@ export function createEffects(dispatch: (action: AppAction) => void) {
         dispatch({ type: 'analysis/FETCH_SUCCESS', payload: { analysis } });
         notifySuccess('Analysis complete', 'Fermentation analysis updated.');
         await fx.fetchAnalysisHistory(batchId);
-        await fx.fetchBatches();
+        await fx.fetchLots();
         await fx.fetchAlerts();
         await fx.fetchSummary();
         return analysis;
@@ -820,12 +906,12 @@ export function createEffects(dispatch: (action: AppAction) => void) {
 
     submitCuppingScore: async (batchId: string, score: number): Promise<void> => {
       try {
-        const batch = await pb.collection('batches').update(batchId, {
+        const lot = await pb.collection('batches').update(batchId, {
           actualCuppingScore: score,
-        }) as unknown as BatchRecord;
-        dispatch({ type: 'batch/UPDATE_SUCCESS', payload: { batch } });
-        notifySuccess('Cupping score saved', `Score ${score.toFixed(1)} recorded for this batch.`);
-        await fx.fetchBatches();
+        }) as unknown as LotRecord;
+        dispatch({ type: 'lot/UPDATE_SUCCESS', payload: { lot } });
+        notifySuccess('Cupping score saved', `Score ${score.toFixed(1)} recorded.`);
+        await fx.fetchLots();
         await fx.fetchSummary();
       } catch {
         notifyError('Failed to save cupping score');
@@ -857,7 +943,7 @@ export function createEffects(dispatch: (action: AppAction) => void) {
         const completed = await pb.collection('batches').getFullList({
           filter: `status="completed"`,
           sort: '-endedAt',
-        }) as unknown as BatchRecord[];
+        }) as unknown as LotRecord[];
 
         const reference = buildRetrievedReference(query, recipes, completed);
         dispatch({ type: 'recipe/RETRIEVE_SUCCESS', payload: { reference } });
@@ -868,7 +954,7 @@ export function createEffects(dispatch: (action: AppAction) => void) {
 
     saveRecipe: async (batchId: string): Promise<Recipe | null> => {
       try {
-        const batch = await fx.fetchBatch(batchId);
+        const batch = await fx.fetchLot(batchId);
         if (!batch || batch.status !== 'completed') {
           notifyError('Batch must be completed before saving a recipe');
           return null;
@@ -1039,7 +1125,7 @@ export function createEffects(dispatch: (action: AppAction) => void) {
 
     computeLossFromReading: async (batchId: string, weight: number): Promise<void> => {
       try {
-        const batch = await fx.fetchBatch(batchId);
+        const batch = await fx.fetchLot(batchId);
         if (!batch || !batch.initialWeightKg || batch.initialWeightKg <= 0) return;
 
         const stage = (batch.processingStage ?? 'drying') as ProcessingStage;
@@ -1076,13 +1162,56 @@ export function createEffects(dispatch: (action: AppAction) => void) {
 
     initialize: async (): Promise<void> => {
       await Promise.all([
-        fx.fetchBatches(),
+        fx.fetchLots(),
         fx.fetchAlerts(),
         fx.fetchSummary(),
         fx.fetchLossSummary(),
         fx.fetchLossEvents(),
       ]);
     },
+
+    // ── Backward-compat bridge (call fx methods, avoid circular ref) ──
+    fetchBatches: () => fx.fetchLots(),
+    fetchBatch: (lotId: string) => fx.fetchLot(lotId),
+    createBatch: async (data: {
+      name: string;
+      coffeeVariety?: string;
+      processType: 'washed' | 'natural' | 'honey' | 'anaerobic';
+      targetFlavorProfile?: string;
+      ambientTemp?: number;
+      notes?: string;
+    }) => {
+      try {
+        const lot = await pb.collection('batches').create({
+          name: data.name,
+          coffeeVariety: data.coffeeVariety ?? '',
+          processType: data.processType,
+          status: 'active',
+          processingStage: (DEFAULT_ENABLED_STAGES[data.processType] ?? ALL_STAGES)[0] ?? 'cherry_reception',
+          monitoringPhases: 1,
+          initialWeightKg: 0,
+          pricePerKg: 0,
+          targetFlavorProfile: data.targetFlavorProfile ?? '',
+          ambientTemp: data.ambientTemp ?? null,
+          notes: data.notes ?? '',
+          startedAt: new Date().toISOString(),
+          latestPh: null,
+          latestTemp: null,
+          latestWeight: null,
+          latestCo2: null,
+        }) as unknown as LotRecord;
+        notifySuccess('Batch created', `${data.name} is now active.`);
+        await fx.fetchLots();
+        await fx.fetchSummary();
+        return lot;
+      } catch (error) {
+        notifyError('Failed to create batch');
+        dispatch({ type: 'lot/FETCH_ERROR', payload: { error: (error as Error).message } });
+        return null;
+      }
+    },
+    updateBatch: (lotId: string, data: any) => fx.updateLot(lotId, data),
+    completeBatch: (lotId: string) => fx.completeLot(lotId),
   };
 
   return fx;

@@ -163,7 +163,7 @@ export function DashboardPage() {
   const state = useStore();
   const navigate = useNavigate();
 
-  const activeBatches = state.batches.filter(b => b.status === 'active');
+  const activeBatches = state.lots.filter((b: any) => b.status === 'active');
   const summary = state.summary;
 
   return (
@@ -237,7 +237,7 @@ export function DashboardPage() {
                 </Text>
               </Group>
 
-              {state.loading && state.batches.length === 0 ? (
+              {state.loading && state.lots.length === 0 ? (
                 <Stack gap="xs">
                   {Array.from({ length: 3 }).map((_, i) => (
                     <Skeleton key={i} height={80} radius="md" />

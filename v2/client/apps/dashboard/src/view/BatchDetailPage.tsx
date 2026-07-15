@@ -1,16 +1,17 @@
-// ─── Batch Detail Page ────────────────────────────────────────
-// Shows detailed view of a single batch with charts, sensor cards,
-// AI analysis, alerts, and readings. All mutations go through effects.
+// ─── Stage Monitor (Lot Detail) ───────────────────────────────
+// Stage-focused dashboard: mini pipeline, context-aware sensor cards,
+// weight comparison, stage advancement, alerts, and readings.
 
 import {
   Card, Text, Group, Badge, Stack, Box, Center, Grid,
-  SimpleGrid, Skeleton, Button, Anchor,
+  SimpleGrid, Skeleton, Button,
   Progress, Divider, ActionIcon, Tooltip as MantineTooltip,
-  NumberInput,
+  NumberInput, Modal, Textarea, Select, ThemeIcon, Anchor,
 } from '@mantine/core';
 import {
   IconArrowLeft, IconBolt, IconFlask,
-  IconThermometer, IconWeight, IconWind,
+  IconThermometer, IconWeight, IconWind, IconDroplets,
+  IconCloudRain, IconArrowRight, IconCircleCheck, IconAlertTriangle,
   IconHistory, IconPencil, IconStar, IconBookmark,
 } from '@tabler/icons-react';
 import {
@@ -35,7 +36,13 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useStore, dispatch } from '../state/store';
 import { createEffects, type Effects } from '../effects';
-import type { BatchRecord } from '../state/Model';
+import { classifyLoss, expectedWeightAtStage, lossValueAtRisk } from '../effects/lossEngine';
+import type {
+  LotRecord, ProcessingStage, LossCategory,
+} from '../state/Model';
+import {
+  ALL_STAGES, STAGE_LABELS, LOSS_CATEGORY_LABELS,
+} from '../state/Model';
 
 const effects: Effects = createEffects(dispatch as any);
 
@@ -107,7 +114,7 @@ export function BatchDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const state = useStore();
-  const [batch, setBatch] = useState<BatchRecord | null>(null);
+  const [batch, setBatch] = useState<LotRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
   const [showAnalysisHistory, setShowAnalysisHistory] = useState(false);
@@ -116,6 +123,13 @@ export function BatchDetailPage() {
   const [editingScore, setEditingScore] = useState(false);
   const [savingScore, setSavingScore] = useState(false);
   const [savingRecipe, setSavingRecipe] = useState(false);
+  // ── Stage advancement ──
+  const [advanceOpened, setAdvanceOpened] = useState(false);
+  const [advanceWeight, setAdvanceWeight] = useState<number | ''>('');
+  const [advancingStage, setAdvancingStage] = useState(false);
+  const [lossCategory, setLossCategory] = useState<LossCategory | ''>('');
+  const [lossWeight, setLossWeight] = useState<number | ''>('');
+  const [lossNotes, setLossNotes] = useState('');
 
   useEffect(() => {
     if (id) {
@@ -180,9 +194,9 @@ export function BatchDetailPage() {
   if (!batch) {
     return (
       <Box p="xl" ta="center">
-        <Text c="dimmed">Batch not found.</Text>
-        <Button variant="outline" mt="md" onClick={() => navigate('/zones')}>
-          Back to batches
+        <Text c="dimmed">Lot not found.</Text>
+        <Button variant="outline" mt="md" onClick={() => navigate('/')}>
+          Back to pipeline
         </Button>
       </Box>
     );
@@ -206,6 +220,56 @@ export function BatchDetailPage() {
     return raw ? new Date(raw).toLocaleString() : '—';
   };
 
+  // ── Stage advancement logic ──
+  const enabledStages = batch.enabledStages ?? ALL_STAGES;
+  const currentStageIdx = enabledStages.indexOf(batch.processingStage);
+  const nextStage = currentStageIdx >= 0 && currentStageIdx < enabledStages.length - 1
+    ? enabledStages[currentStageIdx + 1]
+    : null;
+  const canAdvance = nextStage != null && batch.status === 'active';
+
+  const expectedAtStage = batch.initialWeightKg
+    ? expectedWeightAtStage(batch.initialWeightKg, batch.processingStage, batch.processType)
+    : 0;
+
+  const handleAdvance = async () => {
+    if (!id || !nextStage || advanceWeight === '' || advancingStage) return;
+    setAdvancingStage(true);
+
+    await effects.advanceLotStage(id, batch.processingStage, nextStage, Number(advanceWeight));
+
+    // Log loss event if bad loss detected
+    const lossResult = classifyLoss(Number(advanceWeight), expectedAtStage);
+    if (lossResult.badLossKg > 0 && lossCategory) {
+      await effects.recordLossEvent({
+        batchId: id,
+        stage: batch.processingStage,
+        category: lossCategory,
+        weightKg: Number(lossWeight) || lossResult.badLossKg,
+        value: batch.pricePerKg
+          ? lossValueAtRisk(batch.initialWeightKg ?? 0, Number(lossWeight) || lossResult.badLossKg, batch.pricePerKg, batch.processType)
+          : 0,
+        notes: lossNotes || undefined,
+      });
+    }
+
+    // Refresh
+    const updated = await effects.fetchLot(id);
+    if (updated) setBatch(updated);
+    setAdvanceOpened(false);
+    setAdvanceWeight('');
+    setLossCategory('');
+    setLossWeight('');
+    setLossNotes('');
+    setAdvancingStage(false);
+  };
+
+  // ── Auto-advance state for modal ──
+  const advanceLossResult = advanceWeight !== ''
+    ? classifyLoss(Number(advanceWeight), expectedAtStage)
+    : { goodLossKg: 0, badLossKg: 0 };
+  const showLossWarning = advanceLossResult.badLossKg > 0;
+
   // Build chart data from readings (reversed so oldest → newest)
   const chartData = [...readings]
     .reverse()
@@ -221,13 +285,13 @@ export function BatchDetailPage() {
         {/* Header */}
         <Group justify="space-between" align="flex-start" wrap="nowrap">
           <Group gap="md" align="flex-start">
-            <ActionIcon
-              variant="subtle" color="gray" size="sm"
-              mt={4}
-              onClick={() => navigate('/zones')}
-            >
-              <IconArrowLeft size={16} />
-            </ActionIcon>
+              <ActionIcon
+                variant="subtle" color="gray" size="sm"
+                mt={4}
+                onClick={() => navigate('/')}
+              >
+                <IconArrowLeft size={16} />
+              </ActionIcon>
             <Box>
               <Group gap="xs" mb={4} align="center">
                 <Text size="xl" fw={800}>{batch.name}</Text>
@@ -271,47 +335,158 @@ export function BatchDetailPage() {
             >
               Analyze
             </Button>
-            {batch.status === 'active' && (
+            {canAdvance && (
+              <Button
+                size="xs"
+                variant="filled"
+                bg="forest-green.6"
+                rightSection={<IconArrowRight size={14} />}
+                onClick={() => {
+                  setAdvanceWeight(batch.latestWeight ?? '');
+                  setAdvanceOpened(true);
+                }}
+              >
+                Complete Stage
+              </Button>
+            )}
+            {batch.status === 'active' && !canAdvance && (
               <Button
                 size="xs"
                 variant="light"
                 onClick={handleComplete}
               >
-                Complete Batch
+                Finish Lot
               </Button>
             )}
           </Group>
         </Group>
 
-        {/* Live Sensors */}
+        {/* Mini Pipeline Tracker */}
+        <Card withBorder padding="sm">
+          <Group gap={0} style={{ flexWrap: 'nowrap', overflowX: 'auto' }}>
+            {enabledStages.map((stage, idx) => {
+              const isCompleted = idx < currentStageIdx;
+              const isCurrent = idx === currentStageIdx;
+              const isFuture = idx > currentStageIdx;
+              return (
+                <Group key={stage} gap={0} style={{ flexShrink: 0 }}>
+                  <Box
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      padding: '2px 8px',
+                      borderRadius: 'var(--mantine-radius-sm)',
+                      background: isCurrent ? 'var(--mantine-color-forest-green-1)' : 'transparent',
+                    }}
+                  >
+                    {isCompleted ? (
+                      <IconCircleCheck size={14} color="var(--mantine-color-forest-green-6)" />
+                    ) : isCurrent ? (
+                      <Badge size="xs" color="forest-green" variant="filled" style={{ minWidth: 14, height: 14, padding: 0 }}>
+                        {idx + 1}
+                      </Badge>
+                    ) : (
+                      <Text fz={11} c="dimmed" ff="'Space Mono', monospace">{idx + 1}</Text>
+                    )}
+                    <Text
+                      size="xs"
+                      fw={isCurrent ? 600 : 400}
+                      c={isFuture ? 'dimmed' : undefined}
+                      truncate
+                      maw={100}
+                    >
+                      {STAGE_LABELS[stage]}
+                    </Text>
+                  </Box>
+                  {idx < enabledStages.length - 1 && (
+                    <Box
+                      style={{
+                        width: 20,
+                        height: 1,
+                        background: isCompleted
+                          ? 'var(--mantine-color-forest-green-4)'
+                          : 'var(--mantine-color-gray-3)',
+                        flexShrink: 0,
+                        margin: '0 2px',
+                      }}
+                    />
+                  )}
+                </Group>
+              );
+            })}
+          </Group>
+        </Card>
+
+        {/* Live Sensors — stage-aware */}
         <SimpleGrid cols={{ base: 2, md: 4 }} spacing="sm">
-          <SensorCard
-            icon={IconFlask}
-            label="pH"
-            value={batch.latestPh?.toFixed(2)}
-            unit=""
-            warn={batch.latestPh != null && batch.latestPh < 4.2}
-          />
-          <SensorCard
-            icon={IconThermometer}
-            label="Temperature"
-            value={batch.latestTemp?.toFixed(1)}
-            unit="°C"
-            warn={batch.latestTemp != null && batch.latestTemp > 30}
-          />
+          {/* Weight — always shown */}
           <SensorCard
             icon={IconWeight}
             label="Weight"
             value={batch.latestWeight?.toFixed(2)}
             unit="kg"
           />
-          <SensorCard
-            icon={IconWind}
-            label="CO₂"
-            value={batch.latestCo2?.toFixed(1)}
-            unit="%"
-            warn={batch.latestCo2 != null && batch.latestCo2 > 70}
-          />
+          {/* pH — fermentation / washed / anaerobic */}
+          {(batch.processingStage === 'fermentation' || batch.processType === 'washed' || batch.processType === 'anaerobic') && (
+            <SensorCard
+              icon={IconFlask}
+              label="pH"
+              value={batch.latestPh?.toFixed(2)}
+              unit=""
+              warn={batch.latestPh != null && batch.latestPh < 4.2}
+            />
+          )}
+          {/* Temperature — fermentation, drying, storage, cherry_reception */}
+          {(['fermentation', 'drying', 'storage', 'cherry_reception'] as ProcessingStage[]).includes(batch.processingStage) && (
+            <SensorCard
+              icon={IconThermometer}
+              label="Temperature"
+              value={batch.latestTemp?.toFixed(1)}
+              unit="°C"
+              warn={batch.latestTemp != null && batch.latestTemp > 30}
+            />
+          )}
+          {/* Humidity — drying, storage, stabilization */}
+          {(['drying', 'storage', 'stabilization'] as ProcessingStage[]).includes(batch.processingStage) && (
+            <SensorCard
+              icon={IconDroplets}
+              label="Humidity"
+              value={batch.humidityPercent?.toFixed(0)}
+              unit="%"
+              warn={batch.humidityPercent != null && batch.humidityPercent > 65}
+            />
+          )}
+          {/* Rain — drying stage */}
+          {batch.processingStage === 'drying' && (
+            <SensorCard
+              icon={IconCloudRain}
+              label="Rain"
+              value={batch.rainDetected ? 'YES' : 'No'}
+              unit=""
+              warn={batch.rainDetected}
+            />
+          )}
+          {/* CO2 — anaerobic */}
+          {batch.processType === 'anaerobic' && (
+            <SensorCard
+              icon={IconWind}
+              label="CO₂"
+              value={batch.latestCo2?.toFixed(1)}
+              unit="%"
+              warn={batch.latestCo2 != null && batch.latestCo2 > 70}
+            />
+          )}
+          {/* Expected weight comparison */}
+          {batch.initialWeightKg != null && batch.initialWeightKg > 0 && (
+            <SensorCard
+              icon={IconWeight}
+              label="Target Weight"
+              value={expectedAtStage.toFixed(1)}
+              unit="kg"
+              warn={batch.latestWeight != null && batch.latestWeight < expectedAtStage * 0.95}
+            />
+          )}
         </SimpleGrid>
 
         <Grid gutter="lg">
@@ -790,6 +965,112 @@ export function BatchDetailPage() {
         onClose={() => setEditBatchOpened(false)}
         onSaved={setBatch}
       />
+
+      {/* Stage Advancement Modal */}
+      <Modal
+        opened={advanceOpened}
+        onClose={() => setAdvanceOpened(false)}
+        title={
+          <Box>
+            <Text size="lg" fw={800}>Complete Stage</Text>
+            <Text size="xs" c="dimmed" ff="'Space Mono', monospace">
+              {STAGE_LABELS[batch.processingStage]} → {nextStage ? STAGE_LABELS[nextStage] : ''}
+            </Text>
+          </Box>
+        }
+        size="md"
+        centered
+      >
+        <Stack gap="md">
+          <Card withBorder bg="warm-ivory.1" padding="sm">
+            <Group gap="xl">
+              <Box>
+                <Text fz={9} c="dimmed" ff="'Space Mono', monospace" tt="uppercase">Target Weight</Text>
+                <Text size="sm" fw={600} ff="'Space Mono', monospace">{expectedAtStage.toFixed(1)} kg</Text>
+              </Box>
+              {batch.goodLossKg != null && (
+                <Box>
+                  <Text fz={9} c="dimmed" ff="'Space Mono', monospace" tt="uppercase">Loss So Far</Text>
+                  <Text size="sm" fw={600} ff="'Space Mono', monospace" c={batch.badLossKg != null && batch.badLossKg > 0 ? 'red.6' : 'forest-green.6'}>
+                    Good: {batch.goodLossKg.toFixed(1)}kg{batch.badLossKg ? ` | Bad: ${batch.badLossKg.toFixed(1)}kg` : ''}
+                  </Text>
+                </Box>
+              )}
+            </Group>
+          </Card>
+
+          <NumberInput
+            label="Current Weight (kg) *"
+            placeholder="Weigh the lot and enter result"
+            value={advanceWeight}
+            onChange={v => setAdvanceWeight(v === '' || v == null ? '' : Number(v))}
+            min={0}
+            decimalScale={1}
+            data-autofocus
+          />
+
+          {advanceWeight !== '' && Number(advanceWeight) > 0 && (
+            <Card withBorder bg={showLossWarning ? 'red.0' : 'forest-green.0'} padding="sm">
+              <Group gap="xs">
+                <ThemeIcon size="sm" variant="light" color={showLossWarning ? 'red' : 'forest-green'}>
+                  {showLossWarning ? <IconAlertTriangle size={12} /> : <IconCircleCheck size={12} />}
+                </ThemeIcon>
+                <Box>
+                  <Text size="xs" fw={600} c={showLossWarning ? 'red.7' : 'forest-green.7'}>
+                    {showLossWarning
+                      ? `${advanceLossResult.badLossKg.toFixed(1)} kg bad loss detected`
+                      : 'Weight within expected range'}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    Good loss: {advanceLossResult.goodLossKg.toFixed(1)} kg
+                    {showLossWarning && ` | Bad loss: ${advanceLossResult.badLossKg.toFixed(1)} kg`}
+                  </Text>
+                </Box>
+              </Group>
+            </Card>
+          )}
+
+          {showLossWarning && (
+            <>
+              <Divider label="Log Loss Event" labelPosition="left" />
+              <Select
+                label="Loss Category"
+                data={Object.entries(LOSS_CATEGORY_LABELS).map(([v, l]) => ({ value: v, label: l }))}
+                value={lossCategory}
+                onChange={v => setLossCategory(v as LossCategory)}
+                placeholder="Select type..."
+              />
+              <NumberInput
+                label="Weight Lost (kg)"
+                value={lossWeight}
+                onChange={v => setLossWeight(v === '' || v == null ? '' : Number(v))}
+                min={0}
+                decimalScale={1}
+              />
+              <Textarea
+                label="Notes"
+                placeholder="What happened?"
+                value={lossNotes}
+                onChange={e => setLossNotes(e.currentTarget.value)}
+                rows={2}
+              />
+            </>
+          )}
+
+          <Group grow>
+            <Button variant="outline" onClick={() => setAdvanceOpened(false)}>Cancel</Button>
+            <Button
+              onClick={handleAdvance}
+              loading={advancingStage}
+              disabled={advanceWeight === '' || Number(advanceWeight) <= 0}
+              bg="forest-green.6"
+              rightSection={<IconArrowRight size={16} />}
+            >
+              Confirm & Advance
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
     </Box>
   );
 }

@@ -1,9 +1,9 @@
 // ─── Dashboard App — Root View (Elm Architecture) ─────────────
-// Loss Reduction Monitor — alert-first loss prevention dashboard.
+// Loss Reduction Monitor — lot process tracker with weight loss & defect alerts.
 
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Layout } from './view/Layout';
-import { LossDashboard } from './view/LossDashboard';
+import { LotPipeline } from './view/LotPipeline';
 import { BatchListPage } from './view/BatchListPage';
 import { BatchDetailPage } from './view/BatchDetailPage';
 import { AnalysisPage } from './view/AnalysisPage';
@@ -26,7 +26,7 @@ function App() {
           element={
             <Layout>
               <Routes>
-                <Route path="/" element={<LossDashboard />} />
+                <Route path="/" element={<LotPipeline />} />
                 <Route path="/zones" element={<BatchListPage />} />
                 <Route path="/zones/:id" element={<BatchDetailPage />} />
                 <Route path="/zones/:id/loss-assessment" element={<AnalysisPage />} />

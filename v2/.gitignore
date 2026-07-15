@@ -13,6 +13,7 @@ client/bun.lockb
 # Server
 server/pb_data/
 server/pb_migrations/  # auto-generated from Go migrations
+server/prime-my-brain
 
 # OS
 .DS_Store
