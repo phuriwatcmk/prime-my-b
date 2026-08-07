@@ -13,12 +13,14 @@ import type {
 
 // ─── Pitch Demo Actions ───────────────────────────────────────
 export type DemoAction =
-  | { type: 'demo/START' }
+  | { type: 'demo/START'; payload?: { loop?: boolean } }
   | { type: 'demo/STOP' }
   | { type: 'demo/SET_STEP'; payload: { step: number; title: string; caption: string } }
   | { type: 'demo/OPEN_NEW_BATCH'; payload: { open: boolean } }
   | { type: 'demo/APPLY_AMBIENT'; payload: { value: boolean } }
-  | { type: 'demo/SET_FORM'; payload: { form: Partial<{ name: string; variety: string; process: ProcessType }> } };
+  | { type: 'demo/SET_FORM'; payload: { form: Partial<{ name: string; variety: string; process: ProcessType }> } }
+  | { type: 'demo/SET_LOOP'; payload: { loop: boolean } }
+  | { type: 'demo/INCREMENT_LOOP' };
 
 // ─── Lot Actions ──────────────────────────────────────────────
 export type LotAction =

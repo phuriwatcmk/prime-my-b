@@ -10,8 +10,8 @@ import {
 } from '@mantine/core';
 import {
   IconPlus, IconArrowRight, IconArrowBack, IconAlertTriangle,
-  IconCircleCheck, IconChartBar, IconCoin,
-  IconShieldCheck, IconClock,
+  IconCircleCheck, IconCoin,
+  IconShieldCheck, IconLeaf, IconTrendingDown, IconWeight,
 } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
 import { useStore, dispatch } from '../state/store';
@@ -288,7 +288,7 @@ function ReworkModal({
 }
 
 // ═══════════════════════════════════════════════════════════════
-// Lot Card
+// Lot Card — Production grade: accent top bar, lifted hover, dense meta
 // ═══════════════════════════════════════════════════════════════
 
 function LotCard({
@@ -307,125 +307,277 @@ function LotCard({
   const currentIdx = enabledStages.indexOf(lot.processingStage);
   const isLastStage = currentIdx >= enabledStages.length - 1;
   const canRework = currentIdx > 0;
+  const hasIssue = (lot.badLossKg ?? 0) > 0 || counts.red > 0;
+  const weightPct = lot.initialWeightKg && lot.latestWeight
+    ? Math.min(100, (lot.latestWeight / lot.initialWeightKg) * 100)
+    : 0;
+
+  const tierBg: Record<string, string> = { green: '#10b981', yellow: '#f59e0b', red: '#ef4444' };
 
   return (
     <Card
-      withBorder
-      padding="sm"
+      padding={0}
+      radius="lg"
       style={{
         cursor: 'pointer',
-        borderLeft: `3px solid var(--mantine-color-${borderColor}-5)`,
-        transition: 'box-shadow 0.15s',
+        overflow: 'hidden',
+        transition: 'all 0.18s ease',
+        borderColor: hasIssue ? 'var(--mantine-color-red-2)' : 'var(--mantine-color-warm-ivory-3)',
       }}
       onClick={onClick}
-      onMouseEnter={(e) => { e.currentTarget.style.boxShadow = 'var(--mantine-shadow-sm)'; }}
-      onMouseLeave={(e) => { e.currentTarget.style.boxShadow = 'none'; }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.boxShadow = '0 8px 24px rgba(30,61,47,0.08), 0 2px 8px rgba(30,61,47,0.06)';
+        e.currentTarget.style.transform = 'translateY(-1px)';
+        e.currentTarget.style.borderColor = hasIssue ? 'var(--mantine-color-red-3)' : 'var(--mantine-color-forest-green-2)';
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.boxShadow = '0 1px 2px rgba(30,61,47,0.04)';
+        e.currentTarget.style.transform = 'none';
+        e.currentTarget.style.borderColor = hasIssue ? 'var(--mantine-color-red-2)' : 'var(--mantine-color-warm-ivory-3)';
+      }}
     >
-      <Stack gap="xs">
-        <Group justify="space-between" wrap="nowrap">
-          <Box style={{ flex: 1, minWidth: 0 }}>
-            <Text size="xs" fw={600} truncate>{lot.name}</Text>
-            <Text size="xs" c="dimmed" truncate>
-              {lot.coffeeVariety ?? ''} {lot.coffeeVariety ? '·' : ''} {lot.processType}
-            </Text>
-          </Box>
-          <Badge size="xs" variant="filled" color={PROCESS_COLORS[lot.processType]} tt="capitalize">
-            {lot.processType}
-          </Badge>
-        </Group>
+      {/* Top accent */}
+      <Box h={3} style={{ background: tierBg[borderColor] ?? tierBg.green, flexShrink: 0 }} />
 
-        {/* Weight bar */}
-        {lot.initialWeightKg != null && lot.initialWeightKg > 0 && lot.latestWeight != null && (
-          <Box>
-            <Group gap={4} mb={2}>
-              <Text fz={8} c="dimmed" ff="'Space Mono', monospace">
-                {lot.latestWeight.toFixed(1)} / {lot.initialWeightKg.toFixed(1)} kg
-              </Text>
-              {lot.badLossKg != null && lot.badLossKg > 0 && (
-                <Badge size="xs" color="red" variant="light" ff="'Space Mono', monospace" fz={8}>
-                  +{lot.badLossKg.toFixed(1)}kg loss
+      <Stack gap={0}>
+        <Box p="sm" pb="xs">
+          <Group justify="space-between" wrap="nowrap" align="flex-start" mb={6}>
+            <Box style={{ flex: 1, minWidth: 0 }}>
+              <Group gap={6} wrap="nowrap" mb={2}>
+                <Box
+                  w={8} h={8}
+                  style={{ borderRadius: '50%', background: tierBg[borderColor], flexShrink: 0, boxShadow: `0 0 0 4px ${tierBg[borderColor]}18` }}
+                />
+                <Text size="sm" fw={700} truncate lh={1.2} style={{ letterSpacing: '-0.01em' }}>
+                  {lot.name}
+                </Text>
+              </Group>
+              <Group gap={4} wrap="nowrap">
+                {lot.coffeeVariety && (
+                  <Text fz={10} c="dimmed" ff="'Space Mono', monospace" truncate style={{ maxWidth: 110 }}>
+                    {lot.coffeeVariety}
+                  </Text>
+                )}
+                {lot.coffeeVariety && <Text fz={10} c="dimmed">·</Text>}
+                <Text fz={10} c="dimmed" tt="capitalize" fw={500}>{lot.processType}</Text>
+              </Group>
+            </Box>
+            <Badge
+              size="xs"
+              variant="light"
+              color={PROCESS_COLORS[lot.processType]}
+              tt="capitalize"
+              radius="sm"
+              styles={{ root: { border: '1px solid var(--mantine-color-warm-ivory-3)', fontWeight: 600 } }}
+            >
+              {lot.processType}
+            </Badge>
+          </Group>
+
+          {/* Weight */}
+          {lot.initialWeightKg != null && lot.initialWeightKg > 0 && lot.latestWeight != null && (
+            <Box
+              mt="xs"
+              p={8}
+              style={{
+                borderRadius: 10,
+                background: hasIssue ? 'var(--mantine-color-red-0)' : 'var(--mantine-color-warm-ivory-1)',
+                border: `1px solid ${hasIssue ? 'var(--mantine-color-red-2)' : 'var(--mantine-color-warm-ivory-2)'}`,
+              }}
+            >
+              <Group justify="space-between" mb={6}>
+                <Group gap={4}>
+                  <IconWeight size={10} color="var(--mantine-color-dimmed)" />
+                  <Text fz={10} fw={700} ff="'Space Mono', monospace" c={hasIssue ? 'red.7' : 'dimmed'} tt="uppercase" lts="0.04em">
+                    Mass
+                  </Text>
+                </Group>
+                <Group gap={4}>
+                  <Text fz={11} fw={700} ff="'Space Mono', monospace">
+                    {lot.latestWeight.toFixed(1)}
+                  </Text>
+                  <Text fz={10} c="dimmed" ff="'Space Mono', monospace">/ {lot.initialWeightKg.toFixed(1)} kg</Text>
+                  {lot.badLossKg != null && lot.badLossKg > 0 && (
+                    <Badge size="xs" color="red" variant="filled" ff="'Space Mono', monospace" fz={9} style={{ height: 18 }}>
+                      −{lot.badLossKg.toFixed(1)}kg
+                    </Badge>
+                  )}
+                </Group>
+              </Group>
+              <Box style={{ display: 'flex', height: 6, borderRadius: 999, overflow: 'hidden', background: '#e9ecef', padding: 1 }}>
+                <Box style={{
+                  width: `${weightPct}%`,
+                  background: hasIssue
+                    ? 'linear-gradient(90deg, #ef4444, #f87171)'
+                    : 'linear-gradient(90deg, #1e3d2f, #387750)',
+                  borderRadius: 999,
+                  transition: 'width 0.4s ease',
+                }} />
+              </Box>
+              <Group justify="space-between" mt={4}>
+                <Text fz={9} c="dimmed" ff="'Space Mono', monospace">{weightPct.toFixed(0)}% retained</Text>
+                {!hasIssue && <Text fz={9} c="forest-green.6" fw={600} ff="'Space Mono', monospace">On track</Text>}
+              </Group>
+            </Box>
+          )}
+
+          {/* Alerts */}
+          {(counts.red > 0 || counts.yellow > 0) && (
+            <Group gap={4} mt="xs">
+              {counts.red > 0 && (
+                <Badge size="xs" color="red" variant="filled" leftSection={<IconAlertTriangle size={10} />} ff="'Space Mono', monospace" fz={9} radius="sm">
+                  {counts.red} critical
+                </Badge>
+              )}
+              {counts.yellow > 0 && (
+                <Badge size="xs" color="yellow" variant="filled" c="dark" ff="'Space Mono', monospace" fz={9} radius="sm">
+                  {counts.yellow} watch
                 </Badge>
               )}
             </Group>
-            <Box style={{ display: 'flex', height: 4, borderRadius: 2, overflow: 'hidden', background: 'var(--mantine-color-gray-3)' }}>
-              <Box style={{
-                width: `${Math.min(100, (lot.latestWeight / lot.initialWeightKg) * 100)}%`,
-                background: lot.badLossKg != null && lot.badLossKg > 0 ? 'var(--mantine-color-red-4)' : 'var(--mantine-color-forest-green-4)',
-                borderRadius: 2,
-              }} />
-            </Box>
-          </Box>
-        )}
+          )}
+        </Box>
 
-        {/* Alert badges */}
-        {(counts.red > 0 || counts.yellow > 0) && (
+        {/* Footer actions */}
+        <Box
+          px="sm" py={8}
+          style={{
+            background: 'var(--mantine-color-warm-ivory-0)',
+            borderTop: '1px solid var(--mantine-color-warm-ivory-2)',
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          }}
+        >
           <Group gap={4}>
-            {counts.red > 0 && (
-              <Badge size="xs" color="red" variant="filled" leftSection={<IconAlertTriangle size={8} />} ff="'Space Mono', monospace">
-                {counts.red}
-              </Badge>
-            )}
-            {counts.yellow > 0 && (
-              <Badge size="xs" color="yellow" variant="filled" ff="'Space Mono', monospace">
-                {counts.yellow}
-              </Badge>
-            )}
-          </Group>
-        )}
-
-        {/* Action buttons — advance / rework */}
-        <Group justify="space-between" mt={4}>
-          <Box>
-            {canRework && (
+            {canRework ? (
               <Tooltip label="Send back to previous stage">
-                <ActionIcon size="xs" variant="subtle" color="yellow" onClick={(e) => { e.stopPropagation(); onRework(); }}>
-                  <IconArrowBack size={12} />
+                <ActionIcon size="sm" variant="subtle" color="gray" radius="md" onClick={(e) => { e.stopPropagation(); onRework(); }}>
+                  <IconArrowBack size={14} />
                 </ActionIcon>
               </Tooltip>
-            )}
-          </Box>
-          {!isLastStage && lot.status !== 'completed' && (
+            ) : <Box w={28} />}
+            <Text fz={10} c="dimmed" ff="'Space Mono', monospace" visibleFrom="sm">
+              {STAGE_LABELS[lot.processingStage] ?? lot.processingStage}
+            </Text>
+          </Group>
+          {!isLastStage && lot.status !== 'completed' ? (
             <Button
               size="compact-xs"
-              variant="light"
+              radius="md"
+              variant="filled"
               color="forest-green"
               rightSection={<IconArrowRight size={12} />}
+              styles={{ root: { fontWeight: 700, fontSize: 11, height: 26, paddingLeft: 10, paddingRight: 8 } }}
               onClick={(e) => { e.stopPropagation(); onAdvance(); }}
             >
-              Complete Stage
+              Advance
             </Button>
+          ) : (
+            <Badge size="xs" variant="light" color="gray" ff="'Space Mono', monospace">Done</Badge>
           )}
-        </Group>
+        </Box>
       </Stack>
     </Card>
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
-// Stat Cards Header
-// ═══════════════════════════════════════════════════════════════
+// ─── Stat Cards Header — production KPIs ─────────────────────
 
 function StatCards({ lossSummary }: { lossSummary: any }) {
-  if (!lossSummary) return null;
+  if (!lossSummary) {
+    return (
+      <Group grow mb="md" gap="sm">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Card key={i} radius="lg" padding="md" bg="white" style={{ opacity: 0.6, borderColor: 'var(--mantine-color-warm-ivory-2)' }}>
+            <Group gap="sm">
+              <Box w={36} h={36} bg="warm-ivory.2" style={{ borderRadius: 10 }} />
+              <Box style={{ flex: 1 }}>
+                <Box w={60} h={8} bg="warm-ivory.3" style={{ borderRadius: 4, marginBottom: 6 }} />
+                <Box w={80} h={12} bg="warm-ivory.3" style={{ borderRadius: 4 }} />
+              </Box>
+            </Group>
+          </Card>
+        ))}
+      </Group>
+    );
+  }
 
   const stats = [
-    { label: 'Value at Risk', value: `$${lossSummary.lossValueEstimate?.toFixed(2) ?? '0.00'}`, color: 'red', icon: IconAlertTriangle },
-    { label: 'Loss to Date', value: `${lossSummary.badLossKg?.toFixed(1) ?? '0'} kg`, color: 'orange', icon: IconChartBar },
-    { label: 'Loss Prevented', value: `$${lossSummary.lossPreventedValue?.toFixed(2) ?? '0.00'}`, color: 'green', icon: IconShieldCheck },
-    { label: 'Kit ROI', value: `${lossSummary.roi != null ? `${lossSummary.roi >= 0 ? '+' : ''}${Math.round(lossSummary.roi)}%` : '—'}`, color: 'gold', icon: IconCoin },
+    {
+      label: 'Value at Risk',
+      value: `$${(lossSummary.lossValueEstimate ?? 0).toFixed(0)}`,
+      sub: `${(lossSummary.badLossKg ?? 0).toFixed(1)}kg bad loss`,
+      color: '#ef4444',
+      bg: 'linear-gradient(135deg, #fef2f2 0%, #fff 100%)',
+      icon: IconAlertTriangle,
+    },
+    {
+      label: 'Loss to Date',
+      value: `${(lossSummary.badLossKg ?? 0).toFixed(1)} kg`,
+      sub: 'across all stages',
+      color: '#f59e0b',
+      bg: 'linear-gradient(135deg, #fffbeb 0%, #fff 100%)',
+      icon: IconTrendingDown,
+    },
+    {
+      label: 'Loss Prevented',
+      value: `$${(lossSummary.lossPreventedValue ?? 0).toFixed(0)}`,
+      sub: `${(lossSummary.lossPreventedKg ?? 0).toFixed(1)} kg saved`,
+      color: '#0f7a4a',
+      bg: 'linear-gradient(135deg, #ecfdf5 0%, #fff 100%)',
+      icon: IconShieldCheck,
+    },
+    {
+      label: 'Kit ROI',
+      value: lossSummary.roi != null ? `${lossSummary.roi >= 0 ? '+' : ''}${Math.round(lossSummary.roi)}%` : '—',
+      sub: lossSummary.roi != null && lossSummary.roi > 0 ? 'paying back' : 'building value',
+      color: '#a67c2e',
+      bg: 'linear-gradient(135deg, #fdf6e6 0%, #fff 100%)',
+      icon: IconCoin,
+    },
   ];
 
   return (
-    <Group grow mb="md">
+    <Group grow mb="md" gap="sm" align="stretch">
       {stats.map(s => (
-        <Card key={s.label} withBorder padding="sm" bg={`${s.color}.0`}>
-          <Group gap="xs">
-            <ThemeIcon size="sm" variant="light" color={s.color}>
-              <s.icon size={14} />
-            </ThemeIcon>
-            <Box>
-              <Text fz={9} c="dimmed" ff="'Space Mono', monospace" tt="uppercase">{s.label}</Text>
-              <Text size="sm" fw={700} c={`${s.color}.8`}>{s.value}</Text>
+        <Card
+          key={s.label}
+          radius="lg"
+          padding="md"
+          style={{
+            background: s.bg,
+            borderColor: 'var(--mantine-color-warm-ivory-2)',
+            overflow: 'hidden',
+            position: 'relative',
+          }}
+        >
+          <Box
+            style={{
+              position: 'absolute', top: -18, right: -18, width: 72, height: 72,
+              borderRadius: '50%', background: `${s.color}0e`,
+            }}
+          />
+          <Group gap="sm" wrap="nowrap" style={{ position: 'relative' }}>
+            <Box
+              w={38} h={38}
+              style={{
+                borderRadius: 11,
+                background: '#ffffff',
+                border: `1px solid ${s.color}18`,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                boxShadow: `0 2px 8px ${s.color}14`,
+                flexShrink: 0,
+              }}
+            >
+              <s.icon size={16} color={s.color} stroke={1.8} />
+            </Box>
+            <Box style={{ minWidth: 0, flex: 1 }}>
+              <Text fz={9} fw={700} ff="'Space Mono', monospace" tt="uppercase" lts="0.06em" c="dimmed" lh={1}>
+                {s.label}
+              </Text>
+              <Text size="lg" fw={800} lh={1.1} mt={4} style={{ letterSpacing: '-0.02em', color: s.color }}>
+                {s.value}
+              </Text>
+              <Text fz={10} c="dimmed" mt={2} lh={1.2} truncate>{s.sub}</Text>
             </Box>
           </Group>
         </Card>
@@ -479,39 +631,100 @@ export function LotPipeline() {
     : null;
 
   return (
-    <Box p="md" style={{ height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      {/* Header */}
-      <Box style={{ flexShrink: 0 }}>
-        <Group justify="space-between" mb="md">
-          <Box>
-            <Text size="xl" fw={800}>Process Tracker</Text>
-            <Text size="xs" c="dimmed" ff="'Space Mono', monospace">
-              {activeLots.length} active lots · {completedLots.length} completed
-            </Text>
-          </Box>
-          <Button
-            size="sm"
-            bg="forest-green.6"
-            leftSection={<IconPlus size={16} />}
-            onClick={() => setNewLotOpened(true)}
-          >
-            New Lot
-          </Button>
-        </Group>
+    <Box p={{ base: 'md', md: 'xl' }} style={{ minHeight: 'calc(100vh - 56px)', display: 'flex', flexDirection: 'column' }}>
+      {/* Page Hero */}
+      <Box style={{ flexShrink: 0 }} mb="md">
+        <Card
+          radius="xl"
+          padding="lg"
+          style={{
+            background: 'linear-gradient(135deg, #1e3d2f 0%, #2d5a44 55%, #3a6b4f 100%)',
+            border: 'none',
+            overflow: 'hidden',
+            position: 'relative',
+          }}
+        >
+          <Box
+            style={{
+              position: 'absolute', inset: 0,
+              background: 'radial-gradient(600px 200px at 90% -20%, rgba(203,166,90,0.18), transparent 60%), radial-gradient(500px 300px at 0% 100%, rgba(255,255,255,0.06), transparent 60%)',
+              pointerEvents: 'none',
+            }}
+          />
+          <Group justify="space-between" align="flex-start" wrap="nowrap" style={{ position: 'relative' }}>
+            <Box style={{ minWidth: 0, flex: 1 }}>
+              <Group gap="xs" mb={6}>
+                <Box
+                  px={8} py={3}
+                  style={{
+                    borderRadius: 999,
+                    background: 'rgba(255,255,255,0.12)',
+                    border: '1px solid rgba(255,255,255,0.14)',
+                    display: 'inline-flex', alignItems: 'center', gap: 6,
+                    backdropFilter: 'blur(8px)',
+                  }}
+                >
+                  <Box w={6} h={6} style={{ borderRadius: '50%', background: '#4ade80', boxShadow: '0 0 0 4px rgba(74,222,128,0.25)' }} />
+                  <Text fz={10} fw={700} ff="'Space Mono', monospace" tt="uppercase" lts="0.06em" c="white">Live Pipeline</Text>
+                </Box>
+                <Text fz={10} c="white" style={{ opacity: 0.7 }} ff="'Space Mono', monospace">
+                  {activeLots.length} active · {completedLots.length} done
+                </Text>
+              </Group>
+              <Text size="xl" fw={800} c="white" lh={1.1} style={{ letterSpacing: '-0.02em' }}>
+                Process Tracker
+              </Text>
+              <Text size="sm" c="white" mt={4} style={{ opacity: 0.78, maxWidth: 560 }} lh={1.4}>
+                Drag-free Kanban — advance each lot through checkpoints, keep loss in the green band.
+              </Text>
+            </Box>
+            <Group gap="sm" wrap="nowrap" style={{ flexShrink: 0 }}>
+              <Button
+                size="sm"
+                radius="md"
+                variant="white"
+                color="forest-green"
+                leftSection={<IconPlus size={16} />}
+                styles={{ root: { fontWeight: 700, boxShadow: '0 4px 16px rgba(0,0,0,0.12)' } }}
+                onClick={() => setNewLotOpened(true)}
+              >
+                New Lot
+              </Button>
+            </Group>
+          </Group>
+        </Card>
 
-        <StatCards lossSummary={state.lossSummary} />
+        <Box mt="md">
+          <StatCards lossSummary={state.lossSummary} />
+        </Box>
       </Box>
 
       {/* Kanban Board */}
-      <Box style={{ flex: 1, overflowX: 'auto', overflowY: 'hidden', minHeight: 0 }}>
+      <Box style={{ flex: 1, minHeight: 0 }}>
         {activeLots.length === 0 && completedLots.length === 0 ? (
-          <Card withBorder p="xl" style={{ textAlign: 'center' }}>
-            <Stack align="center" gap="sm">
-              <IconClock size={40} color="var(--mantine-color-dimmed)" opacity={0.4} />
-              <Text size="sm" c="dimmed">No lots yet</Text>
+          <Card radius="xl" p="xl" style={{ textAlign: 'center', borderStyle: 'dashed', background: '#fff' }}>
+            <Stack align="center" gap="md" py="md">
+              <Box
+                w={56} h={56}
+                style={{
+                  borderRadius: 16,
+                  background: 'var(--mantine-color-warm-ivory-1)',
+                  border: '1px solid var(--mantine-color-warm-ivory-3)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}
+              >
+                <IconLeaf size={24} color="var(--mantine-color-forest-green-6)" />
+              </Box>
+              <Box>
+                <Text size="sm" fw={700}>No lots yet — ready to start the season?</Text>
+                <Text size="xs" c="dimmed" mt={4} maw={360} mx="auto">
+                  Create your first lot to track weight loss, catch bad loss early, and keep yield in the green.
+                </Text>
+              </Box>
               <Button
-                variant="outline"
+                radius="md"
                 color="forest-green"
+                leftSection={<IconPlus size={16} />}
                 onClick={() => setNewLotOpened(true)}
               >
                 Create your first lot
@@ -519,34 +732,59 @@ export function LotPipeline() {
             </Stack>
           </Card>
         ) : (
-          <Box style={{ display: 'flex', gap: 12, height: '100%', minWidth: activeStages.length * 260 }}>
+          <Box style={{ display: 'flex', gap: 16, overflowX: 'auto', paddingBottom: 8, scrollSnapType: 'x proximity' }}>
             {activeStages.map(stage => {
               const stageLots = lotsByStage[stage] ?? [];
+              const colTint = stageLots.length > 0 ? '#ffffff' : 'var(--mantine-color-warm-ivory-0)';
               return (
                 <Box
                   key={stage}
                   style={{
-                    width: 248,
-                    minWidth: 248,
+                    width: 268,
+                    minWidth: 268,
                     display: 'flex',
                     flexDirection: 'column',
-                    borderRadius: 'var(--mantine-radius-md)',
-                    background: 'var(--mantine-color-warm-ivory-1)',
+                    borderRadius: 16,
+                    background: colTint,
+                    border: '1px solid var(--mantine-color-warm-ivory-3)',
+                    boxShadow: '0 1px 2px rgba(30,61,47,0.04)',
                     overflow: 'hidden',
+                    scrollSnapAlign: 'start',
                   }}
                 >
                   {/* Column Header */}
-                  <Box p="sm" style={{ flexShrink: 0 }}>
-                    <Group justify="space-between">
-                      <Text size="xs" fw={700} tt="uppercase" lts="0.04em">
-                        {STAGE_LABELS[stage]}
-                      </Text>
-                      <Badge size="xs" variant="light" ff="'Space Mono', monospace">
+                  <Box
+                    p="sm"
+                    style={{
+                      flexShrink: 0,
+                      background: 'linear-gradient(180deg, #ffffff 0%, var(--mantine-color-warm-ivory-0) 100%)',
+                      borderBottom: '1px solid var(--mantine-color-warm-ivory-2)',
+                    }}
+                  >
+                    <Group justify="space-between" wrap="nowrap">
+                      <Group gap={8} wrap="nowrap">
+                        <Box w={8} h={8} style={{ borderRadius: '50%', background: stageLots.length ? 'var(--mantine-color-forest-green-5)' : 'var(--mantine-color-warm-ivory-4)', flexShrink: 0 }} />
+                        <Text size="xs" fw={700} tt="uppercase" lts="0.05em" style={{ letterSpacing: '0.06em' }}>
+                          {STAGE_LABELS[stage]}
+                        </Text>
+                      </Group>
+                      <Badge
+                        size="xs"
+                        variant={stageLots.length ? 'filled' : 'light'}
+                        color={stageLots.length ? 'forest-green' : 'gray'}
+                        radius="sm"
+                        ff="'Space Mono', monospace"
+                        styles={{ root: { fontWeight: 700 } }}
+                      >
                         {stageLots.length}
                       </Badge>
                     </Group>
+                    {stageLots.length > 0 && (
+                      <Text fz={10} c="dimmed" ff="'Space Mono', monospace" mt={4}>
+                        {stageLots.length} lot{stageLots.length > 1 ? 's' : ''} · tap to open
+                      </Text>
+                    )}
                   </Box>
-                  <Divider color="warm-ivory.3" />
 
                   {/* Column Cards */}
                   <ScrollArea p="xs" style={{ flex: 1 }} type="auto" offsetScrollbars>

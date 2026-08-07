@@ -205,10 +205,24 @@ export function update(state: AppState, action: AppAction): AppState {
 
     // ── Pitch Demo ──
     case 'demo/START':
-      return { ...state, demo: { ...initialDemoState, active: true } };
+      return {
+        ...state,
+        demo: {
+          ...initialDemoState,
+          active: true,
+          loop: action.payload?.loop ?? false,
+          loopCount: action.payload?.loop ? 1 : 0,
+        },
+      };
 
     case 'demo/STOP':
       return { ...state, demo: { ...initialDemoState } };
+
+    case 'demo/SET_LOOP':
+      return { ...state, demo: { ...state.demo, loop: action.payload.loop } };
+
+    case 'demo/INCREMENT_LOOP':
+      return { ...state, demo: { ...state.demo, loopCount: state.demo.loopCount + 1 } };
 
     case 'demo/SET_STEP':
       return {

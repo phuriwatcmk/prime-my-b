@@ -12,10 +12,12 @@ import { LossEventsPage } from './view/LossEventsPage';
 import { FinancialsPage } from './view/FinancialsPage';
 import { DemoLayout } from './view/demo/DemoLayout';
 import { DemoSensorPage } from './view/demo/DemoSensorPage';
+import { PitchDemo } from './view/PitchDemo';
 
 function App() {
   return (
     <BrowserRouter>
+      <PitchDemo />
       <Routes>
         <Route path="/demo" element={<DemoLayout />}>
           <Route index element={<DemoSensorPage />} />

@@ -203,6 +203,8 @@ export interface RetrievedReference {
 
 export interface DemoState {
   active: boolean;
+  loop: boolean;
+  loopCount: number;
   step: number;
   totalSteps: number;
   title: string;
@@ -214,6 +216,8 @@ export interface DemoState {
 
 export const initialDemoState: DemoState = {
   active: false,
+  loop: false,
+  loopCount: 0,
   step: 0,
   totalSteps: 6,
   title: '',

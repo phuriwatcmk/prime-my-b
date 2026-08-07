@@ -39,31 +39,42 @@ import type { BatchRecord } from '../state/Model';
 
 const effects: Effects = createEffects(dispatch as any);
 
-// ─── Sensor Card ──────────────────────────────────────────────
-function SensorCard({ icon: Icon, label, value, unit, warn }: {
+// ─── Sensor Card — friendly, large, Thai hint ──────────────────
+function SensorCard({ icon: Icon, emoji, label, th, value, unit, warn, hint }: {
   icon: React.ElementType;
+  emoji?: string;
   label: string;
+  th?: string;
   value?: string | null;
   unit: string;
   warn?: boolean;
+  hint?: string;
 }) {
   return (
-    <Card withBorder padding="md">
-      <Group gap="xs" mb={4}>
-        <Icon size={14} color="var(--mantine-color-dimmed)" />
-        <Text fz={9} ff="'Space Mono', monospace" c="dimmed" tt="uppercase">{label}</Text>
+    <Card withBorder padding="lg" radius="lg" style={{ background: '#fff', boxShadow: warn ? '0 4px 16px rgba(220,38,38,0.08)' : '0 2px 12px rgba(30,61,47,0.06)', borderColor: warn ? 'var(--mantine-color-red-3)' : undefined }}>
+      <Group gap="xs" mb={6}>
+        <Box w={28} h={28} bg={warn ? 'red.0' : 'warm-ivory.2'} style={{ borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>
+          {emoji ?? <Icon size={14} color={warn ? 'var(--mantine-color-red-6)' : 'var(--mantine-color-dimmed)'} />}
+        </Box>
+        <Box>
+          <Group gap={4}>
+            <Text size="xs" fw={700} c={warn ? 'red.7' : 'dimmed'}>{label}</Text>
+            {th && <Text size="xs" c="dimmed" style={{ opacity: 0.7 }}>· {th}</Text>}
+          </Group>
+          {hint && <Text fz={11} c={warn ? 'red.6' : 'dimmed'} lh={1}>{hint}</Text>}
+        </Box>
       </Group>
       <Text
-        size="xl"
         fw={800}
-        ff="'Space Mono', monospace"
         c={warn ? 'red.6' : undefined}
+        style={{ fontSize: 26, fontFamily: "'Montserrat', sans-serif", lineHeight: 1 }}
       >
         {value ?? '—'}
         {value && (
-          <Text component="span" size="sm" c="dimmed" ml={4}>{unit}</Text>
+          <Text component="span" size="sm" c="dimmed" ml={4} fw={500}>{unit}</Text>
         )}
       </Text>
+      {warn && <Text size="xs" c="red.6" mt={6} fw={600}>⚠️ ควรดูใกล้ชิด</Text>}
     </Card>
   );
 }

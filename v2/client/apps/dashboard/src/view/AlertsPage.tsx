@@ -33,23 +33,28 @@ export function AlertsPage() {
   const unackCount = state.alerts.filter(a => !a.resolved).length;
 
   return (
-    <Box p="xl" maw={800} mx="auto">
+    <Box p={{ base: 'md', md: 'xl' }} maw={860} mx="auto">
       <Stack gap="lg">
-        {/* Header */}
-        <Box>
-          <Group gap="md">
-            <Text size="xl" fw={800}>Alerts</Text>
-            <AlertGuidelineButton />
-            {unackCount > 0 && (
-              <Badge size="sm" color="red" variant="filled" circle>
-                {unackCount} unacknowledged
-              </Badge>
-            )}
-          </Group>
-          <Text size="xs" c="dimmed" ff="'Space Mono', monospace" mt={4}>
-            Active and acknowledged alerts — history stays visible as a reminder
-          </Text>
-        </Box>
+        <Card radius="xl" padding="lg" style={{ background: 'linear-gradient(135deg, #1e3d2f 0%, #2d5a44 100%)', border: 'none', position: 'relative', overflow: 'hidden' }}>
+          <Box style={{ position: 'absolute', inset: 0, background: 'radial-gradient(500px 180px at 90% 0%, rgba(239,68,68,0.14), transparent 60%)', pointerEvents: 'none' }} />
+          <Box style={{ position: 'relative' }}>
+            <Group gap="sm" mb={6}>
+              <Badge size="xs" variant="white" color="red" ff="'Space Mono', monospace" styles={{ root: { fontWeight: 700 } }}>{unackCount} open</Badge>
+              <AlertGuidelineButton />
+            </Group>
+            <Group gap="sm" align="center">
+              <Text size="xl" fw={800} c="white" style={{ letterSpacing: '-0.02em' }}>Alerts</Text>
+              {unackCount > 0 && (
+                <Badge size="sm" color="red" variant="filled" style={{ boxShadow: '0 2px 8px rgba(239,68,68,0.3)' }}>
+                  {unackCount} unacknowledged
+                </Badge>
+              )}
+            </Group>
+            <Text size="xs" c="white" mt={6} style={{ opacity: 0.74 }} maw={520}>
+              Active and acknowledged alerts — history stays visible as a reminder. Filter by severity or hide resolved.
+            </Text>
+          </Box>
+        </Card>
 
         {/* Filters */}
         <Group gap="md" wrap="wrap">

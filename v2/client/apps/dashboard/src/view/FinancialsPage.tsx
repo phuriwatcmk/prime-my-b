@@ -30,14 +30,18 @@ export function FinancialsPage() {
   const lossSummary = state.lossSummary;
 
   return (
-    <Box p="xl" maw={1100} mx="auto">
+    <Box p={{ base: 'md', md: 'xl' }} maw={1100} mx="auto">
       <Stack gap="lg">
-        <Box>
-          <Text size="xl" fw={800} lh={1.2}>Financials</Text>
-          <Text size="xs" c="dimmed" ff="'Space Mono', monospace" mt={2}>
-            Loss economics and sensor ROI
-          </Text>
-        </Box>
+        <Card radius="xl" padding="lg" style={{ background: 'linear-gradient(135deg, #1e3d2f 0%, #2d5a44 100%)', border: 'none', position: 'relative', overflow: 'hidden' }}>
+          <Box style={{ position: 'absolute', inset: 0, background: 'radial-gradient(520px 200px at 88% 0%, rgba(203,166,90,0.16), transparent 60%)', pointerEvents: 'none' }} />
+          <Box style={{ position: 'relative' }}>
+            <Badge size="xs" variant="white" color="muted-gold" ff="'Space Mono', monospace" styles={{ root: { fontWeight: 700 } }} mb={6}>Economics</Badge>
+            <Text size="xl" fw={800} c="white" style={{ letterSpacing: '-0.02em' }}>Financials</Text>
+            <Text size="xs" c="white" mt={6} style={{ opacity: 0.74 }} maw={520}>
+              Loss economics and sensor ROI — where green harvests pay back the kit investment.
+            </Text>
+          </Box>
+        </Card>
 
         {/* Season Summary */}
         <SimpleGrid cols={{ base: 1, md: 4 }} spacing="sm">

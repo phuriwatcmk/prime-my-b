@@ -91,19 +91,39 @@ export const harvestTheme = createTheme({
     'warm-ivory': warmIvory,
   },
 
-  // Warm Ivory replaces pure white — style guide forbids #FFFFFF backgrounds
   white: '#F5F3ED',
+  black: '#1a1a18',
 
-  // Typography — Lato body, Montserrat headings
   fontFamily: "'Lato', 'Segoe UI', system-ui, -apple-system, sans-serif",
   headings: {
     fontFamily: "'Montserrat', 'Segoe UI', system-ui, -apple-system, sans-serif",
     fontWeight: '700',
+    sizes: {
+      h1: { fontWeight: '700', lineHeight: '1.15' },
+      h2: { fontWeight: '700', lineHeight: '1.2' },
+      h3: { fontWeight: '600', lineHeight: '1.25' },
+    },
   },
 
   defaultRadius: 'md',
+  radius: {
+    xs: '6px',
+    sm: '8px',
+    md: '12px',
+    lg: '16px',
+    xl: '20px',
+  },
 
-  // Default gradient using brand colors
+  shadows: {
+    xs: '0 1px 2px rgba(30,61,47,0.06), 0 1px 3px rgba(30,61,47,0.08)',
+    sm: '0 2px 8px rgba(30,61,47,0.06), 0 4px 12px rgba(30,61,47,0.04)',
+    md: '0 4px 16px rgba(30,61,47,0.08), 0 8px 24px rgba(30,61,47,0.06)',
+    lg: '0 8px 32px rgba(30,61,47,0.10), 0 16px 48px rgba(30,61,47,0.06)',
+    xl: '0 12px 48px rgba(30,61,47,0.12), 0 24px 64px rgba(30,61,47,0.08)',
+  },
+
+  cursorType: 'pointer',
+
   defaultGradient: {
     from: 'forest-green',
     to: 'muted-gold',
@@ -112,9 +132,50 @@ export const harvestTheme = createTheme({
 
   components: {
     Button: {
-      defaultProps: {
-        size: 'sm',
+      defaultProps: { size: 'sm', radius: 'md' },
+      styles: {
+        root: {
+          fontWeight: 600,
+          letterSpacing: '0.01em',
+          transition: 'all 0.16s ease',
+          ':active': { transform: 'scale(0.98)' },
+        },
       },
+    },
+    Card: {
+      defaultProps: { radius: 'lg', withBorder: true },
+      styles: {
+        root: {
+          transition: 'box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease',
+          borderColor: 'var(--mantine-color-warm-ivory-3)',
+          background: '#ffffff',
+        },
+      },
+    },
+    Badge: {
+      styles: {
+        root: { fontWeight: 600, letterSpacing: '0.02em', textTransform: 'none' as any },
+      },
+    },
+    Paper: {
+      styles: {
+        root: {
+          borderColor: 'var(--mantine-color-warm-ivory-3)',
+        },
+      },
+    },
+    Skeleton: {
+      defaultProps: { animate: true, radius: 'md' },
+    },
+    Tooltip: {
+      defaultProps: { withArrow: true, arrowSize: 6, position: 'top' as const },
+    },
+    ActionIcon: {
+      defaultProps: { radius: 'md' },
+      styles: { root: { transition: 'all 0.15s ease' } },
+    },
+    Divider: {
+      defaultProps: { color: 'warm-ivory.3' },
     },
   },
 });

@@ -4,7 +4,7 @@
 
 import { useState } from 'react';
 import {
-  Card, Text, Group, Badge, Stack, Box, Center, Skeleton,
+  Card, Text, Group, Badge, Stack, Box, Center, Skeleton, Button,
 } from '@mantine/core';
 import {
   IconPlus, IconRadar2, IconClock, IconCircleCheck,
@@ -51,28 +51,34 @@ export function BatchListPage() {
   };
 
   return (
-    <Box p="xl" maw={1000} mx="auto">
+    <Box p={{ base: 'md', md: 'xl' }} maw={1000} mx="auto">
       <Stack gap="lg">
-        <Group justify="space-between">
-          <Box>
-            <Text size="xl" fw={800}>
-              Monitor Lots
-            </Text>
-            <Text size="xs" c="dimmed" ff="'Space Mono', monospace" mt={2}>
-              {state.lots.length} total lots
-            </Text>
-          </Box>
-          <Badge
-            size="md"
-            variant="filled"
-            bg="forest-green.6"
-            leftSection={<IconPlus size={14} />}
-            style={{ cursor: 'pointer' }}
-            onClick={() => setNewLotOpened(true)}
-          >
-            New Lot
-          </Badge>
-        </Group>
+        <Card radius="xl" padding="lg" style={{ background: 'linear-gradient(135deg, #1e3d2f 0%, #2d5a44 100%)', border: 'none', position: 'relative', overflow: 'hidden' }}>
+          <Box style={{ position: 'absolute', inset: 0, background: 'radial-gradient(500px 200px at 85% 0%, rgba(203,166,90,0.16), transparent 60%)', pointerEvents: 'none' }} />
+          <Group justify="space-between" align="flex-start" wrap="nowrap" style={{ position: 'relative' }}>
+            <Box>
+              <Group gap="xs" mb={6}>
+                <Badge size="xs" variant="white" color="forest-green" ff="'Space Mono', monospace" styles={{ root: { fontWeight: 700 } }}>{state.lots.length} lots</Badge>
+                <Text fz={10} c="white" style={{ opacity: 0.65 }} ff="'Space Mono', monospace">Season 2025/26</Text>
+              </Group>
+              <Text size="xl" fw={800} c="white" style={{ letterSpacing: '-0.02em' }}>Monitor Lots</Text>
+              <Text size="xs" c="white" mt={4} style={{ opacity: 0.72 }} maw={480}>
+                All production lots — filter by status or process, then dive into readings and analysis.
+              </Text>
+            </Box>
+            <Button
+              size="sm"
+              radius="md"
+              variant="white"
+              color="forest-green"
+              leftSection={<IconPlus size={14} />}
+              styles={{ root: { fontWeight: 700 } }}
+              onClick={() => setNewLotOpened(true)}
+            >
+              New Lot
+            </Button>
+          </Group>
+        </Card>
 
         <Group gap={4} bg="warm-ivory.2" p={4} style={{ borderRadius: 'var(--mantine-radius-md)', width: 'fit-content' }}>
           {(['all', 'active', 'completed', 'paused', 'failed'] as const).map(s => (

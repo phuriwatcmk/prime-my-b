@@ -22,8 +22,10 @@ services:
       - LINE_CHANNEL_ACCESS_TOKEN=${LINE_CHANNEL_ACCESS_TOKEN:-}
       - GOOGLE_MAPS_API_KEY=${GOOGLE_MAPS_API_KEY:-}
       - TZ=Asia/Bangkok
+      - NO_PROXY=localhost,127.0.0.1,pocketbase
+      - no_proxy=localhost,127.0.0.1,pocketbase
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8090/api/health"]
+      test: ["CMD", "curl", "-f", "--noproxy", "*", "http://localhost:8090/api/health"]
       interval: 30s
       timeout: 10s
       retries: 3
